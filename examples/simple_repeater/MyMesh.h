@@ -40,6 +40,7 @@
 #include <helpers/MeshClockUptime.h>   // mups
 #include "RateLimiter.h"
 #include "Filter.h"
+#include "ScopedReserve.h"
 
 // PowerSaving variant
 // Packet filter engine: -D PACKET_FILTER=1 to enable, -D PACKET_FILTER=0 (or undefined) to leave it out
@@ -114,6 +115,7 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   Filter _filter;
   MeshClock _mesh_clock;              // mesh clock sync: UTC from signed advert timestamps (opt-in)
   unsigned long next_mesh_clock_check;
+  ScopedReserve _scoped_reserve;   // mups
 #if MAX_NEIGHBOURS
   NeighbourInfo neighbours[MAX_NEIGHBOURS];
 #endif
