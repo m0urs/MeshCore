@@ -314,7 +314,7 @@ Display the current window:
 
 ```text
 filter advert
-> Filter: advert origin window 0h (cache 0/256)
+> Filter: advert origin window 0h (cache 0/1024)
 ```
 
 Set the window:
@@ -332,7 +332,7 @@ filter advert 48
 
 Each origin is now re-flooded at most once every 48 hours. Allowed values are
 `0` to `720` hours (30 days); `0` turns the window off. Origins are keyed on
-the first 4 bytes of the advert's public key and kept in a 256-entry cache;
+the first 4 bytes of the advert's public key and kept in a 1024-entry cache (mups; Dutch: 256);
 when it fills, the oldest entry is forgotten. The cache lives in RAM, so after
 a reboot every origin gets one free pass.
 
@@ -790,7 +790,7 @@ totals.
 
 ```text
 filter stats advert
-> Advert origins: window 48h, dropped 132, cache 87/256
+> Advert origins: window 48h, dropped 132, cache 87/1024
 ```
 
 The window in force, the adverts dropped because their origin had already

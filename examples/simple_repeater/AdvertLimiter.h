@@ -15,7 +15,7 @@
 // millis-based and compared with unsigned subtraction, so it survives the
 // 49-day wrap. Header-only and dependency-free so it runs on the `native` env.
 
-#define ADVERT_CACHE_SIZE 256
+#define ADVERT_CACHE_SIZE 1024   // mups: 256 filled up within ~37 h in busy areas (8 bytes per entry, 8 KB RAM)
 #define ADVERT_KEY_LEN    4
 #define ADVERT_MAX_HOURS  720   // 30 days; keeps hours*3600*1000 inside uint32
 
