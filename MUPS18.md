@@ -5,7 +5,7 @@ Branch `mups18` is **generated** by `build-mups18.sh` and force-pushed on every
 rebuild – never commit to it directly. Releases are git tags `mups18-<n>`;
 the firmware reports them as `v1.18.0.mups<n>` (test builds: `v1.18.0.dev-<hash>`).
 
-> **Status:** latest release is `mups18-3` (first release: `mups18-1`; see [Release history](#release-history)).
+> **Status:** latest release is `mups18-4` (first release: `mups18-1`; see [Release history](#release-history)).
 > When updating from mups17, note that WiFi credentials have to be set again
 > (`set wifi.ssid` / `set wifi.pwd`, see below).
 
@@ -25,29 +25,37 @@ the firmware reports them as `v1.18.0.mups<n>` (test builds: `v1.18.0.dev-<hash>
 
 | Layer | Source | How it gets in | Notes |
 |---|---|---|---|
-| Base | [IoTThinks/MeshCore `PowerSaving-v18`](https://github.com/IoTThinks/MeshCore/tree/PowerSaving-v18) | branch base | RX duty-cycle power saving for repeater, room server, sensor and (new in PowerSaving-v18) companion, based on MeshCore `main` v1.18.0 |
+| Base | [IoTThinks/MeshCore `PowerSaving-v18`](https://github.com/IoTThinks/MeshCore/tree/PowerSaving-v18) | branch base | RX duty-cycle power saving for repeater, room server, sensor and (new in PowerSaving-v18) companion, based on MeshCore `main` v1.18.0; since `mups18-4` it also contains the repeater `outpath` command (IoTThinks PR #28 = PR #2586) |
 | Release fixes | [meshcore-dev/MeshCore `main`](https://github.com/meshcore-dev/MeshCore/tree/main), pinned to v1.18.0 (`81dbae59`) | merge | pinned so later `main` commits only come in deliberately |
 | PR #1349 | [Allow setting RTC clock backwards, fix elapsed-time underflow](https://github.com/meshcore-dev/MeshCore/pull/1349) | squashed cherry-pick | conflict in `ArduinoHelpers.h` resolved automatically (rerere) |
 | PR #2834 | [Separate replay counters for login and messages](https://github.com/meshcore-dev/MeshCore/pull/2834) | squashed cherry-pick | repeater / room server / sensor |
 | PR #3260 | [Send flood ACK on DM retries](https://github.com/meshcore-dev/MeshCore/pull/3260) | squashed cherry-pick | – |
 | PR #3536 | [Beeps for silence and unsilence](https://github.com/meshcore-dev/MeshCore/pull/3536) | squashed cherry-pick | companion UI only; T1000-E button debounce 20 ms |
-| PR #2586 | [Repeater: set reply path (`outpath`)](https://github.com/meshcore-dev/MeshCore/pull/2586) | squashed cherry-pick | replaces the `outpath` command that PowerSaving-v17 had (removed in PowerSaving-v18); conflict in `simple_repeater/MyMesh.cpp` (ACK path with PR #3260) resolved once, then automatic (rerere) |
-| PR #2670 | [Repeated sending of direct packets](https://github.com/meshcore-dev/MeshCore/pull/2670) | port branch `mu/pr-2670-ps18` | **partial port**, see below |
-| DMC packet filter | [Dutch-MeshCore `dmc-dev`](https://github.com/Dutch-MeshCore/MeshCore/tree/dmc-dev) (`7df3767c`) | port branch `mu/dmc-filter-ps18` | **repeater only, off by default and in dry-run mode** (after `filter on` it only counts until `filter dryrun off`), own fixes and defaults as in mups17; filter files updated to the Dutch state `ecfb2d41` |
+| PR #2670 | [Repeated sending of direct packets](https://github.com/meshcore-dev/MeshCore/pull/2670) | port branch `mu/pr-2670-ps18` | port of PR head `9ef20a07`, see below |
+| PR #3595 | [nRF52: fix clock / uptime jump every 48.5 days](https://github.com/meshcore-dev/MeshCore/pull/3595) (author AkkerKid) | port branch `mu/pr-3595-ps18` | **new in mups18-4**, hand port, see [Changed behaviour](#changed-behaviour) |
+| Fixes from MeshCore `dev` | [meshcore-dev/MeshCore `dev`](https://github.com/meshcore-dev/MeshCore/tree/dev): `d6045b57` (#3950), `a751b4c3` (#3926), `d27a8bc1` (#3903), `e4f89eb9` ("sec patch"), `909cb38d` (#3835), `e296494d` (#3945, hand port) | branch `mu/upstream-fixes-ps18` | **new in mups18-4**, taken ahead of an official release, see [Changed behaviour](#changed-behaviour); merge conflict with PR #2834 resolved once, then automatic (rerere) |
+| Noise-floor fix | [IoTThinks PR #36](https://github.com/IoTThinks/MeshCore/pull/36) (Kernel-Error), so far only in IoTThinks `Dev-PS18` (`82be93f1`) | branch `mu/nf36-ps18` | **new in mups18-4**, taken ahead; removed again as soon as it is part of PowerSaving-v18 |
+| DMC packet filter | [Dutch-MeshCore `dmc-dev`](https://github.com/Dutch-MeshCore/MeshCore/tree/dmc-dev) (`7df3767c`) | port branch `mu/dmc-filter-ps18` | **repeater only, off by default and in dry-run mode** (after `filter on` it only counts until `filter dryrun off`), own fixes and defaults as in mups17; filter files updated to the Dutch state `ecfb2d41`; advert cache 1024 entries (since mups18-4) |
 | Airtime reserve for scoped floods | idea and design from [ACETyr/MeshCore](https://github.com/ACETyr/MeshCore) | port branch `mu/scoped-reserve-ps18` | same as mups17: **repeater only, off by default** |
-| Own changes | branch `mu/mups18-own` | merge | default settings (radio preset, 10 % duty cycle, repeater values), this document |
+| Own changes | branch `mu/mups18-own` | merge | default settings (radio preset, 10 % duty cycle, repeater values), this document; since mups18-4 also the cherry-picks from MeshCore `dev` `35379365` (CLI reply buffer, #3807) and `483b310a` (CC310 mutex, #3849 – no effect in mups, see below) |
 
 ### PR #2670 – partial port
 
-Same scope as in mups17 (PR head `33e17bbd`): resend of direct packets
+Since mups18-4 the port follows PR head `9ef20a07` (mups18-1 to mups18-3: `33e17bbd`): resend of direct packets
 (Dispatcher/Mesh/Packet), `max.resend` setting and statistics, non-invasive
 channel check before a resend. **On by default** with `max.resend 3` (the PR
 uses `2`); switch off with `set max.resend 0`.
 
-Left out on purpose, because they conflict with RX power saving:
+Left out on purpose up to mups18-3, because they conflict with RX power saving
+(since PR head `9ef20a07` the PR itself no longer contains them; they moved to PR #2933):
 
 - noise-floor median estimator (needs continuous RX sampling every 50 ms)
 - RX-desync watchdog (the radio is legitimately not in RX mode while duty-cycling)
+
+**Aligned with PR head `9ef20a07` (new in mups18-4):** the leftovers of the RX-desync watchdog in
+`Dispatcher.cpp/.h` (dead code in mups) are removed, and `get max.resend` on the companion now also
+shows the resend ratio, as in the PR. The port now differs from the PR only by the default
+`max.resend 3` and the RX power saving guard described below.
 
 Differences to the mups17 port:
 
@@ -109,6 +117,12 @@ The value 5 is deliberate: requests and responses are a large share of the forwa
 more than 5 hops away cannot be administered reliably anyway. To allow more, set `filter hops 0 <n>`,
 `filter hops 1 <n>` and `filter hops 7 <n>` on the repeater.
 
+**Advert cache (new in mups18-4):** the advert limiter remembers up to **1024** advert origins
+(`ADVERT_CACHE_SIZE` in `examples/simple_repeater/AdvertLimiter.h`, Dutch default 256). A full cache
+overwrites the oldest entry, so a node can be forgotten before the advert window (`filter advert <h>`)
+ends; with 256 entries a repeater reported a full cache after about 37 hours. The cache lives in RAM
+only (8 bytes per entry, +6 KB). `filter stats advert` shows `cache x/1024`.
+
 Not taken over from `dmc-dev`: `dc.gate` / true TX duty window, the region fix for
 transport code 0, the companion receive filter, companion SNMP / OTA – they are
 outside the repeater packet filter.
@@ -136,7 +150,8 @@ Unchanged from mups17 (`set fwd.scoped.reserve <0-100>`, default `0` = off,
 | Airtime reserve for scoped floods (repeater) | off | `set fwd.scoped.reserve <1-100>` |
 
 Always active (bug fixes / small behaviour changes, not switchable):
-PR #1349, PR #2834, PR #3260, PR #3536, PR #2586 (only when `outpath` is set).
+PR #1349, PR #2834, PR #3260, PR #3536, `outpath` (only when set), PR #3595, the fixes from MeshCore `dev`
+and the noise-floor fix (IoTThinks PR #36).
 The internal parts of PR #2670 (separate ACK de-duplication table, packet
 hash cache) are always compiled in; with `max.resend 0` no resend is ever
 scheduled.
@@ -147,7 +162,7 @@ scheduled.
 |---|---|---|
 | Base | PowerSaving-v17, MeshCore v1.17.1 | PowerSaving-v18, MeshCore v1.18.0 |
 | Companion power saving | yes (fixed `balanced` profile) | from PowerSaving-v18: `powersaving on\|off` (default on), RX duty cycle default `balanced` (level 6, preamble 16) with the full `radio.rxps` commands; ESP32 BLE builds: BLE sleep and CPU 10–80 MHz without light sleep; nRF52: sleeps when idle |
-| `outpath` (repeater) | from PowerSaving-v17 | from PR #2586 (PowerSaving-v18 no longer has it) |
+| `outpath` (repeater) | from PowerSaving-v17 | mups18-1 to mups18-3: from PR #2586; since mups18-4: from PowerSaving-v18 again (IoTThinks PR #28, same code as PR #2586) |
 | WiFi credentials (WiFi companion) | own: `/wifi_config` via rescue CLI (PR #2706 / #2720 adapted) | **official** v1.18.0 commands `set wifi.ssid` / `set wifi.pwd` etc. (see below); own solution dropped |
 | `af` / `dutycycle` on the companion | own rescue CLI commands | **official**: shared radio command set in v1.18.0, available in the rescue CLI **and** the companion CLI (see below); own code dropped |
 | `get cad` channel busy counter | own fix (#24) | counted by PowerSaving-v18 itself; own fix dropped |
@@ -173,9 +188,9 @@ Full syntax and details: [`docs/cli_commands.md`](docs/cli_commands.md).
 | `sensor` | Repeater, Room Server, Sensor | PowerSaving-v18 | Shows the I2C and GPS pins of the board and whether GPS is configured |
 | `get cad` | all roles | PowerSaving-v18 | Shows `on`/`off` and the channel-busy counter (`channel busy` = CAD scans that detected activity, so one waiting packet can add several). **Repeater, mups:** the reply also shows `blocked <n>` (send attempts that found the channel busy and had to wait = busy episodes) and `forced <n>` (transmissions started anyway after the 4 s busy limit). Example: `> on; channel busy: 812, blocked 57, forced 2`. Counted since boot / `clear stats`. |
 | `get rx.errors` / `get rx.errors snr\|rssi\|len\|last` | Repeater | own | Receive errors by cause (`ok`, `crc` split into `pay`/`hdr`/`unk`, `other`, `err share`), histograms by SNR, RSSI and frame length, and the latest damaged frames; usable remotely. Example: `> ok 2745, crc 377 (pay 372, hdr 5, unk 0), other 0 (last 0), err share 12%`. Counted since boot / `clear stats`. Explanation of every option and how to read the results: [Diagnosing receive errors](#diagnosing-receive-errors-and-channel-access-repeater). |
-| `get outpath [path]` / `set outpath <hop1,hop2,…\|path\|direct\|clear\|flood>` | Repeater (remote admin only) | PR #2586 | Override the direct reply path to the logged-in client; `get/set outpath path` uses the path observed after the client's latest flood login |
+| `get outpath [path]` / `set outpath <hop1,hop2,…\|path\|direct\|clear\|flood>` | Repeater (remote admin only) | PowerSaving-v18 (= PR #2586) | Override the direct reply path to the logged-in client; `get/set outpath path` uses the path observed after the client's latest flood login |
 | `filter …` | Repeater | DMC packet filter | see `docs/packet_filter_reference.md` |
-| `get max.resend` / `set max.resend <0-3>` | all roles | PR #2670 | Max. resend attempts for direct packets, `0` = off, default `3`. On the repeater `get` also shows the resend ratio. |
+| `get max.resend` / `set max.resend <0-3>` | all roles | PR #2670 | Max. resend attempts for direct packets, `0` = off, default `3`. `get` also shows the resend ratio (repeater; companion since mups18-4). |
 | `set fwd.scoped.reserve <0-100>` / `get fwd.scoped.reserve` / `get fwd.scoped.stats` | Repeater | own (idea: ACETyr) | Airtime reserve for scoped floods |
 
 ### Diagnosing receive errors and channel access (Repeater)
@@ -321,6 +336,41 @@ longer exist; credentials have to be set again with `set wifi.ssid` /
 Same as mups17 for PR #3536, PR #3260, PR #2834 and PR #1349 – see
 [MUPS17.md](https://github.com/m0urs/MeshCore/blob/mups17-release/MUPS17.md#changed-behaviour).
 
+**New in mups18-4** (bug fixes, not switchable):
+
+- **nRF52 clock and uptime (Repeater, Room Server; PR #3595):** on nRF52 the clock jumped about
+  27.96 hours ahead every 48.5 days (overflow of the millisecond counter). The clock and the uptime
+  now use a 64-bit counter (`MonotonicMillis` in `ArduinoHelpers.h`). The PowerSaving block that
+  keeps the time across a soft reset stays. The uptime on the companion display is not changed.
+  A clock that already jumped is not corrected by the fix: set it once with `clock sync` from the app
+  (setting backwards is allowed by PR #1349) or with `time <epoch>`; on the serial console only
+  `time <epoch>` works (`clock sync` there has no sender time and sets 1970).
+- **Admin is no longer dropped from the ACL (Repeater, Room Server, Sensor; #3950):** a login from a
+  new identity with a full client table no longer removes an admin silently; if all entries are
+  admins, the new client is not stored.
+- **ACK route (all roles using `BaseChatMesh`; #3903):** the route of a received flood ACK is tested
+  before the packet is marked as not to be re-sent. Before, the test was always false, so the
+  reciprocal path was never re-sent to a node that was still flooding. Complements PR #3260.
+- **"sec patch" (`e4f89eb9`):** Repeater, Room Server and Sensor ignore a CLI command that is an echo
+  of their own last replies (`ReplyEchoGuard`); CLI and text messages with invalid UTF-8 are ignored
+  and reported in the error flags of the next statistics (`ERR_EVENT_DIAG1`); companions ignore
+  text messages with invalid UTF-8. Requests (`REQ`) get their own replay counter. Together with
+  PR #2834 there are now three separate counters: login, requests and text messages. The stored
+  ACL format (`/s_contacts`) does not change.
+- **Contact names from the app (Companion; #3945):** a contact name received from the app is now always
+  terminated (before, an app or a corrupt frame could store a 32-byte name without end marker, which
+  the display code then copied into fixed-size buffers).
+- **Heltec T096 (#3835):** `SX126X_REGISTER_PATCH` is now set for the T096, as for Heltec V4 / V4.3.
+- **ThinkNode M6 (#3926):** the I2C bus is freed before the RTC is probed.
+- **Noise floor (IoTThinks PR #36):** after every start of continuous receive, noise-floor samples wait
+  for the settle time. Before, samples taken right after a restart of RX (after sending, after CAD)
+  could pull the noise floor down to -120 dBm with `radio.rxps off`
+  ([m0urs/MeshCore#27](https://github.com/m0urs/MeshCore/issues/27)).
+- **CLI reply buffers (#3807):** stack-buffer overflow in the CLI reply buffers fixed (Repeater, Room
+  Server, Sensor, Companion).
+- **CC310 mutex (#3849):** taken over as in MeshCore `dev`, but without effect in mups: PowerSaving-v18
+  has the CC310 hardware crypto (`USE_CC310_HW_CRYPTO`) switched off.
+
 **Packet filter: `filter age` also applies to the future (Repeater, since mups18-2).** Taken over from Dutch-MeshCore (`47d3d2de`). Up to mups18-1 the age limit only dropped group texts stamped *before* the limit; a stamp in the future was never counted as old. Now a group text whose timestamp is more than the limit away from the repeater's clock is dropped in **either** direction. Example with `filter age 30` (the mups default): a message from a phone whose clock runs 40 minutes ahead is now dropped (and counted under `filter stats age`), before it was forwarded. Reason given by the Dutch project: a stamp set days into the future would otherwise never age out. Only relevant once the filter is on and `filter dryrun` is off; with the defaults (filter off, dry-run on) nothing is dropped. Code: `MessageAge::outsideLimit()` (was `tooOld()`), `docs/packet_filter_reference.md` describes it.
 
 ---
@@ -385,3 +435,4 @@ Set in `examples/simple_repeater/MyMesh.cpp`, block `// ---- mups: own defaults`
 | `mups18-1` | 2026-10-28 | PowerSaving-v18 (MeshCore v1.18.0) + PR #1349, #2834, #3260, #3536, #2586 + PR #2670 (partial) + DMC packet filter + airtime reserve + own defaults |
 | `mups18-2` | 2026-11-06 | Same base and PRs as `mups18-1`, with PowerSaving-v18 as of 2026-11-04. New in the repeater: `get rx.errors` (`snr`, `rssi`, `len`, `last`), `get cad` with blocked and forced counters, fix of the busy-wait timer in the channel check (PR #2670 interplay), trailing blanks in CLI commands are ignored (Repeater, Room Server, Sensor). Changed defaults (new install only): `advert.interval` 238 min (was 240), `agc.reset.interval` 0 = off (official default; was 12 s), filter hop limit for REQ, RESPONSE and ANON_REQ 5 (was 6). Packet filter: `filter age` now also drops messages stamped in the future (Dutch-MeshCore `47d3d2de`, see Changed behaviour). Docs: `MUPS18-HOWTO.md`, notes on diagnosing receive errors. |
 | `mups18-3` | 2026-11-15 | Same PRs as `mups18-2`, with [PowerSaving-v18](https://github.com/IoTThinks/MeshCore/tree/PowerSaving-v18) as of 2026-11-14 (companion GPS follows `powersaving`, companion CLI `gps` commands, GPS fix for GAT562 30S, INA228 support). **Removed:** the trailing-blank trim of `mups18-2` – it broke official commands that need a trailing blank ("Remove all neighbours" in the app = `neighbor.remove `, `set owner.info ` with an empty value). PR #2670 port: TRACE resends are cancelled when the downstream forward is overheard, the last TRACE hop sends once through the normal channel check (contributed by Sebastian van de Meer). |
+| `mups18-4` | 2026-11-30 | [PowerSaving-v18](https://github.com/IoTThinks/MeshCore/tree/PowerSaving-v18) as of `3957b6f4`: `outpath` now from the base (PR #2586 removed from the list), BLE tuning and light sleep for ESP32 companions, companion CLI `buzzer`, RXPS timer fix, board changes. New: PR #3595 (nRF52 clock/uptime jump), fixes from MeshCore `dev` (#3950, #3926, #3903, sec patch, #3835, #3945), noise-floor fix IoTThinks PR #36 (ahead of PowerSaving-v18), CLI reply buffer fix #3807, CC310 cherry-pick (no effect). PR #2670 port aligned with PR head `9ef20a07` (companion resend ratio). Packet filter: advert cache 1024 (was 256). Docs: what the filter hop limit for REQ/RESPONSE/ANON_REQ affects. |

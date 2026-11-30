@@ -37,6 +37,9 @@ als **„(aus dem Code, nicht am Gerät getestet)“** dabei.
 | `mups18` | **Fertige Firmware.** Wird von `build-mups18.sh` bei jedem Lauf **neu gebaut** und per Force-Push überschrieben. | nur das Skript – **nie direkt committen** |
 | `mu/mups18-own` | Eigene Änderungen: Voreinstellungen (inkl. Companion-CAD), `MUPS18.md`, dieses Handbuch. **Anders als bei mups17:** keine eigene Rescue-CLI und kein eigenes WLAN mehr – das kommt jetzt aus v1.18.0 | du |
 | `mu/pr-2670-ps18` | Port von PR #2670 (Repeated Sending) auf PowerSaving-v18 / v1.18.0 | du (bei PR-Updates) |
+| `mu/pr-3595-ps18` | Hand-Port von PR #3595 (nRF52 Uhr/Uptime-Sprung alle 48,5 Tage), Persistenz-Block von PowerSaving bleibt (**neu ab mups18-4**) | du (bei PR-Updates) |
+| `mu/upstream-fixes-ps18` | Fixes aus MeshCore `dev`, vorab übernommen: `d6045b57`, `a751b4c3`, `d27a8bc1`, `e4f89eb9` (sec patch), `909cb38d`, Hand-Port `e296494d` (**neu ab mups18-4**) | du – entfernen, sobald in der Basis |
+| `mu/nf36-ps18` | Rauschboden-Fix IoTThinks PR #36 (`82be93f1` aus `Dev-PS18`), vorab übernommen (**neu ab mups18-4**) | du – entfernen, sobald in PowerSaving-v18 |
 | `mu/dmc-filter-ps18` | Port des Dutch-MeshCore-Paketfilters (Stand `7df3767c`, mups18-1: `ecfb2d41`) samt eigenen Änderungen | du (bei Filter-Updates) |
 | `mu/scoped-reserve-ps18` | Eigene Sendezeit-Reserve für Scoped Floods (`fwd.scoped.reserve`) | du |
 | `mups17`, `mu/*-ps17` | alte Linie (letztes Release `mups17-3`, v1.17.1) – nicht mehr pflegen | – |
@@ -47,8 +50,10 @@ als **„(aus dem Code, nicht am Gerät getestet)“** dabei.
 ```
 iotthings/PowerSaving-v18
   + MAIN_REF = 81dbae59 (v1.18.0)     (MERGE_MAIN=yes)
-  + PRs aus PRS=(1349 2834 3260 3536 2586)   (je ein Squash-Commit)
-  + OWN=(mu/pr-2670-ps18 mu/dmc-filter-ps18 mu/scoped-reserve-ps18 mu/mups18-own)
+  + PRs aus PRS=(1349 2834 3260 3536)   (je ein Squash-Commit; #2586 seit mups18-4 gestrichen, outpath kommt aus der Basis)
+  + OWN=(mu/pr-2670-ps18 mu/pr-3595-ps18 mu/upstream-fixes-ps18 mu/nf36-ps18
+         mu/dmc-filter-ps18 mu/scoped-reserve-ps18 mu/mups18-own)
+  PORTED: 2670=9ef20a07…, 3595=1563e72a…   TRACKED: dutch/dmc-dev 7df3767c (Filterdateien)
 ```
 
 ### Remotes
@@ -181,17 +186,16 @@ Ablauf, wie er für `mups18-1` gelaufen ist (Entwurf prüfen, dann veröffentlic
 
 ```bash
 cd ~/meshcore/Firmware-MU
-ls */*-v1.18.0.mupsN* | wc -l              # erwartet: 16 Dateien
+ls */*-v1.18.0.mupsN* | wc -l              # erwartet: 2 Dateien je Modell in MODELS (mc-build.sh); mups18-3: 54
 gh release create mups18-N --repo m0urs/MeshCore \
   --title "mups18-N (v1.18.0.mupsN)" \
-  --notes-file /mnt/c/Users/micha/Downloads/release-mups18-N.md \
+  --notes-file /mnt/c/TEMP/CLAUDE/release-mups18-N.md \
   --draft \
   */*-v1.18.0.mupsN*
 ```
 
-- **Die 16 Dateien:** 4 ESP32-Modelle (Heltec V3: Repeater, Room Server, Companion BLE, Companion WLAN) je
-  `*.bin` + `*-merged.bin` = 8, dazu 4 nRF52-Modelle (RAK4631, SenseCAP Solar, T1000-E, Wio Tracker L1) je
-  `*.zip` + `*.uf2` = 8.
+- **Die Dateien:** je ESP32-Modell `*.bin` + `*-merged.bin`, je nRF52-Modell `*.zip` + `*.uf2`, also 2 je Modell.
+  Maßgeblich ist die Liste `MODELS` in `mc-build.sh` (mups18-1: 8 Modelle / 16 Dateien, mups18-3: 27 Modelle / 54 Dateien).
 - `--draft` legt zunächst nur einen **Entwurf** an. Im Web (`https://github.com/m0urs/MeshCore/releases`)
   Entwurf und Dateien ansehen, dann „Publish release“.
 - **Nicht** „Set as a pre-release“ / `--prerelease` verwenden: Ein Pre-Release zählt nicht als „Latest“, und dann
@@ -325,7 +329,7 @@ Ist der PR schon in PowerSaving-v18 drin (IoTThinks übernimmt manche PRs selbst
 ### Hinzufügen
 
 ```bash
-nano ~/meshcore/build-mups18.sh        # PRS=(1349 2834 3260 3536 2586 <NR>)
+nano ~/meshcore/build-mups18.sh        # PRS=(1349 2834 3260 3536 <NR>)
 ~/meshcore/build-mups18.sh
 ```
 
@@ -372,6 +376,28 @@ Nicht übernehmen: Änderungen am Noise-Floor-Median-Schätzer und RX-Desync-Wat
 **Neu in 18:** Der Port ist mit der v1.18.0-Änderung #3573 zusammengeführt. Zusätzlich prüft die Kanalprüfung vor einem
 Resend nicht mehr den RSSI, solange der Empfänger in der Schlafphase des RX-Power-Saving ist (Repeater und Room Server).
 `get/set max.resend` gibt es auch am Companion. Die Voreinstellung ist 3 Versuche (PR #2670 selbst: 2).
+
+**Neu in mups18-4:** Der Port folgt jetzt PR-Head `9ef20a07` (PORTED-Eintrag). Der PR selbst enthält
+Median-Schätzer und RX-Desync-Watchdog nicht mehr (jetzt PR #2933). Unterschiede zum PR nur noch: Default 3 und der RXPS-Schutz.
+
+### PR #3595 (Branch `mu/pr-3595-ps18`, neu ab mups18-4)
+
+Hand-Port, weil `ArduinoHelpers.h` in PowerSaving-v18 einen eigenen NRF52-Block hat (Uhrzeit über Soft-Reset,
+IoTThinks `a9845842`), der bleiben muss. PORTED-Eintrag `3595=1563e72a…` → Meldung bei neuen Commits im PR,
+dann wie bei #2670 von Hand nachziehen. Ist der PR in der Basis angekommen: Branch aus `OWN` und PORTED-Eintrag löschen.
+
+### Vorab übernommene Fixes (`mu/upstream-fixes-ps18`, `mu/nf36-ps18`, neu ab mups18-4)
+
+- `mu/upstream-fixes-ps18`: Commits aus MeshCore `dev` (Liste in der Branch-Tabelle). Der Merge kollidiert mit PR #2834
+  (Login-Zähler) in `simple_repeater/MyMesh.cpp`, `simple_room_server/MyMesh.cpp`, `simple_sensor/SensorMesh.cpp`,
+  `ClientACL.h`; Lösung: Login nutzt `last_login_timestamp` (#2834) plus NULL-Prüfung (#3950), `last_activity` nach dem
+  Block (sec patch), `ClientInfo` hat beide Felder `last_login_timestamp` und `last_req_timestamp`. rerere kennt die Lösung.
+- `mu/nf36-ps18`: nur `RadioLibWrappers.cpp`.
+- **Entfernen**, sobald der Inhalt in der Basis ist (neue offizielle Version bzw. PowerSaving-v18 mit #36): Branch aus `OWN`
+  in `build-mups18.sh` löschen, neu bauen, `MUPS18.md` anpassen. Ebenso die Cherry-Picks auf `mu/mups18-own`
+  (`35379365` CLI-Puffer #3807, `483b310a` CC310), wenn eine neue Basis sie enthält.
+- Prüfen, ob schon enthalten: `git merge-base --is-ancestor <commit> iotthings/PowerSaving-v18 && echo drin`
+  (bei Hand-Ports bzw. Squash-Merges den Diff vergleichen).
 
 ### DMC-Paketfilter (Branch `mu/dmc-filter-ps18`)
 
@@ -428,7 +454,8 @@ Aus den Erfahrungen mit `mups18`:
 
 - Prüfen, **was PowerSaving-vNN schon enthält** und was nicht – dort wurden Funktionen auch wieder entfernt.
   Beispiel: `outpath` (Antwortweg des Repeaters) fehlt in `PowerSaving-v18` (IoTThinks-Commit `eb1139ee` „Removed outpath“);
-  das Wiki von EasySkyMesh führt es noch auf (veraltet). In `mups18` kommt `outpath` deshalb aus PR #2586.
+  das Wiki von EasySkyMesh führt es noch auf (veraltet). In `mups18` kam `outpath` deshalb bis mups18-3 aus PR #2586;
+  seit PowerSaving-v18 `becf779d` (IoTThinks PR #28, inhaltlich identisch mit #2586) ist es wieder in der Basis, #2586 ist aus `PRS` gestrichen.
 - Jede Option, die der offizielle Code inzwischen selbst bietet, ersetzt den eigenen Code (in 18: `af`, `dutycycle`, `cad`,
   `max.resend`, `set pin`, `set wifi.*`). Eigene Duplikate entfernen statt mitschleppen.
 - Pull Requests, die inzwischen in `PowerSaving-vNN` oder `main` enthalten sind, aus `PRS` streichen
@@ -463,9 +490,13 @@ Falsche Lösung gemerkt? (während der Konflikt ansteht)
 git rerere forget <datei>
 ```
 
-Bekannte, von `rerere` gemerkte Konflikte in `mups18`: PR #1349 (`ArduinoHelpers.h`: beide Blöcke behalten),
-PR #2586 (`simple_repeater/MyMesh.cpp`) und der Branch `mu/pr-2670-ps18` (`companion_radio/MyMesh.cpp`).
-(Der PR-#3260-Konflikt der 17er-Linie tritt in 18 nicht mehr auf.)
+Bekannte, von `rerere` gemerkte Konflikte in `mups18` (Stand mups18-4): PR #1349 (`ArduinoHelpers.h`: beide Blöcke behalten),
+PR #3260 (`simple_repeater/MyMesh.cpp`, wieder da, seit `outpath` aus der Basis kommt), der Branch `mu/pr-2670-ps18`
+(`companion_radio/MyMesh.cpp`) und der Branch `mu/upstream-fixes-ps18` (4 Dateien, siehe [Abschnitt 8](#8-portierte-teile-aktualisieren)).
+Der frühere Konflikt von PR #2586 entfällt (PR gestrichen).
+
+Nach jeder neuen Lösung den rr-cache zum anderen Laptop übertragen: `~/meshcore/rr-cache-sync.sh export`
+(Archiv landet in `/mnt/c/TEMP/CLAUDE`), dort `~/meshcore/rr-cache-sync.sh import <Archiv> --dry-run`, dann ohne `--dry-run`.
 
 Merke: `.git/rr-cache` enthält die Lösungen – nur lokal, nicht auf GitHub.
 
