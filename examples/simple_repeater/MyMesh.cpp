@@ -482,7 +482,8 @@ bool MyMesh::allowPacketForward(const mesh::Packet *packet) {
       return false;
     }
   }
-  return true;
+  // DMC packet filter (Dutch-MeshCore)
+  return _filter.allowPacketForward(packet);
 }
 
 const char *MyMesh::getLogDateTime() {
@@ -492,6 +493,19 @@ const char *MyMesh::getLogDateTime() {
   sprintf(tmp, "%02d:%02d:%02d - %d/%d/%d U", dt.hour(), dt.minute(), dt.second(), dt.day(), dt.month(),
           dt.year());
   return tmp;
+}
+
+// mups: DMC filter path mode "last". Runs before the packet is marked as seen,
+// so a flood dropped here can still be taken in when it arrives via another
+// neighbour. Only a packet whose last hop is blocked gets past the first line.
+// A copy of it that was already seen is released here without being counted:
+// Mesh::onRecvPacket would ignore it anyway, and wasSeen() has already counted
+// it as a duplicate, so letting it through would count it a second time.
+bool MyMesh::filterRecvFloodPacket(mesh::Packet* packet) {
+  int slot = _filter.lastHopSlot(packet);
+  if (slot < 0) return false;
+  if (getTables()->wasSeen(packet)) return true;
+  return _filter.dropLastHop(packet, slot);
 }
 
 void MyMesh::logRxRaw(float snr, float rssi, const uint8_t raw[], int len) {
@@ -928,7 +942,8 @@ MyMesh::MyMesh(mesh::MainBoard &board, mesh::Radio &radio, mesh::MillisecondCloc
       _cli(board, rtc, sensors, region_map, acl, &_prefs, this),
       telemetry(MAX_PACKET_PAYLOAD - 4),
       discover_limiter(4, 120),  // max 4 every 2 minutes
-      anon_limiter(4, 180)   // max 4 every 3 minutes
+      anon_limiter(4, 180),   // max 4 every 3 minutes
+      _filter(acl, rtc)
 #if defined(WITH_RS232_BRIDGE)
       , bridge(&_prefs, WITH_RS232_BRIDGE, _mgr, &rtc)
 #endif
@@ -1031,6 +1046,8 @@ void MyMesh::begin(FILESYSTEM *fs) {
   acl.load(_fs, self_id);
   // TODO: key_store.begin();
   region_map.load(_fs);
+  _filter.setRadio(_radio);   // for the saved-airtime estimate on drops
+  _filter.load(_fs);
 
   // establish default-scope
   {
@@ -1281,6 +1298,7 @@ void MyMesh::clearStats() {
   radio_driver.resetStats();
   resetStats();
   ((SimpleMeshTables *)getTables())->resetStats();
+  _filter.resetStats();
 }
 
 static char* trimSpaces(char* s) {
@@ -1525,6 +1543,8 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, ClientInfo* sender, char *
       sendNodeDiscoverReq();
       strcpy(reply, "OK - Discover sent");
     }
+  } else if (memcmp(command, "filter", 6) == 0) {
+    _filter.handleCommand(_fs, command, reply);
   } else{
     _cli.handleCommand(sender_timestamp, command, reply);  // common CLI commands
   }
