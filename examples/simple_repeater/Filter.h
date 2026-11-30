@@ -71,6 +71,8 @@ struct FilterPrefs {
 };
 
 #include "FilterDefaultsMups.h"   // mups
+#define FILTER_MUPS_WITH_FS
+#include "FilterMupsExt.h"         // mups: channel hop limits, path mode "last" (own file /filter_mups)
 
 class Filter {
   ClientACL *_acl;
@@ -83,6 +85,10 @@ class Filter {
   mesh::Radio *_radio;   // optional: airtime estimate for the saved-airtime stat
   Counters _cnt;
   uint32_t _rng_state;
+  FilterMupsExt _mups;   // mups: extension settings, stored in /filter_mups
+
+  // mups: slot of the listed channel that drops this group packet, -1 if none does
+  int blockedChannelSlot(const mesh::Packet *packet) const;
 
   // Every drop funnels through here so dry-run and the airtime estimate apply
   // to every reason alike. Returns the forwarding verdict.
@@ -135,14 +141,18 @@ public:
     memset(_sender_last, 0, sizeof(_sender_last));
     memset(_text_last, 0, sizeof(_text_last));
     applyPrefs();                 // mups: limiters kept the old limits until reboot (Dutch initLimiters + advert window)
+    _mups.reset();                // mups: extension settings back to their defaults too
   }
   void resetStats(void) { _cnt.reset(); }
   bool allowPacketForward(const mesh::Packet *packet);
+  int lastHopSlot(const mesh::Packet *packet);                 // mups: path mode "last", before markSeen
+  bool dropLastHop(const mesh::Packet *packet, int slot);      // mups: count it, verdict (dry-run aware)
   bool hasPriority(const mesh::Packet *packet);
   static bool srcHash(const mesh::Packet *packet, uint8_t *out);
   void handleCommand(FILESYSTEM *fs, char *command, char *reply);
   void formatResponse(char *reply, ResponseType rtype);
   bool addChannel(const char *name);
+  int addChannelMups(const char *name, uint8_t hops, bool *updated);   // mups: add or update with hop limit
   bool removeChannel(const char *name);
   static bool getChannelHash(const char *name, mesh::GroupChannel *gc);
   void listChannelNames(char *out_buf, size_t out_size, bool with_counts = false);

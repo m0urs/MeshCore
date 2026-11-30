@@ -468,6 +468,19 @@ const char *MyMesh::getLogDateTime() {
   return tmp;
 }
 
+// mups: DMC filter path mode "last". Runs before the packet is marked as seen,
+// so a flood dropped here can still be taken in when it arrives via another
+// neighbour. Only a packet whose last hop is blocked gets past the first line.
+// A copy of it that was already seen is released here without being counted:
+// Mesh::onRecvPacket would ignore it anyway, and wasSeen() has already counted
+// it as a duplicate, so letting it through would count it a second time.
+bool MyMesh::filterRecvFloodPacket(mesh::Packet* packet) {
+  int slot = _filter.lastHopSlot(packet);
+  if (slot < 0) return false;
+  if (getTables()->wasSeen(packet)) return true;
+  return _filter.dropLastHop(packet, slot);
+}
+
 void MyMesh::logRxRaw(float snr, float rssi, const uint8_t raw[], int len) {
 #if MESH_PACKET_LOGGING
   Serial.print(getLogDateTime());

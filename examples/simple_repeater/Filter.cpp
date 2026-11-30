@@ -9,7 +9,7 @@ static const char FILTER_HELP[] =
 static const char FILTER_STATS_HELP[] =
     "> filter stats [ hops | rate | channel | hash | malformed | top | advert | path | air | sender | text | age ]";
 static const char FILTER_PATH_HELP[] =
-    "> filter path [ list | add | remove ] <hex prefix, 2-8 digits>";
+    "> filter path [ list | add | remove ] <hex prefix, 2-8 digits> | mode [ any | last ]";   // mups: mode
 static const char FILTER_RULE_HELP[] =
     "> filter sender|text [ list | add <pattern> [secs] [prob] | remove <pattern> ]";
 static const char FILTER_WATCH_HELP[] =
@@ -54,7 +54,9 @@ bool Filter::allowPacketForward(const mesh::Packet* packet) {
   }
 
   // blocked path prefixes (a rogue upstream repeater)
-  int path_slot = FilterPath::findMatch(packet->path, packet->getPathHashSize(), packet->getPathHashCount(),
+  // mups: in path mode "last" the block is checked before markSeen (lastHopSlot) instead
+  int path_slot = _mups.pathLast() ? -1 :
+                  FilterPath::findMatch(packet->path, packet->getPathHashSize(), packet->getPathHashCount(),
                                         _prefs.path_block, FILTER_PATH_COUNT);
   if (path_slot >= 0) {
     FilterStat::recordPath(_cnt, path_slot);
@@ -86,6 +88,15 @@ bool Filter::allowPacketForward(const mesh::Packet* packet) {
     }
   }
 
+  // mups: the channel list (incl. hop limits) also covers group data; no content checks for it
+  if (type == PAYLOAD_TYPE_GRP_DATA) {
+    int slot = blockedChannelSlot(packet);
+    if (slot >= 0) {
+      FilterStat::recordChannel(_cnt, slot);
+      return drop(packet);
+    }
+  }
+
   // channels
   if (type == PAYLOAD_TYPE_GRP_TXT) {
     // too short to hold a channel hash plus a MAC, so it cannot be a group text
@@ -97,15 +108,11 @@ bool Filter::allowPacketForward(const mesh::Packet* packet) {
 
     uint8_t channel_hash = packet->payload[0];
 
-    // blocked
-    for (int i=0; i<FILTER_CHANNEL_COUNT; i++) {
-      ChannelDetails &ch = _prefs.filter_channels[i];
-      if (ch.name[0] == '\0') continue;
-      // mups: the hash byte is shared by many channels, the MAC is not
-      if (channel_hash == ch.channel.hash[0] && ChannelMAC::matches(ch.channel.secret, packet->payload, packet->payload_len)) {
-        FilterStat::recordChannel(_cnt, i);
-        return drop(packet);
-      }
+    // blocked (mups: matched by key/MAC, optional hop limit per channel)
+    int blocked_slot = blockedChannelSlot(packet);
+    if (blocked_slot >= 0) {
+      FilterStat::recordChannel(_cnt, blocked_slot);
+      return drop(packet);
     }
 
     // Content checks need the plaintext: the malformed scan (Public only), and
@@ -246,7 +253,7 @@ void Filter::handleCommand(FILESYSTEM* fs, char* command, char* reply) {
     } else if (strcmp(parts[1], "rate") == 0) {
       formatResponse(reply, ResponseType::RATE);
     } else if (strcmp(parts[1], "channel") == 0) {
-      strcpy(reply, "> filter channel [list | add | remove] <#name | Public>");
+      strcpy(reply, "> filter channel [list | add <#name> [hops <N>] | remove <#name>]");   // mups: hops
     } else if (strcmp(parts[1], "hash") == 0) {
       sprintf(reply, "> Filter: minimal %d bytes path hash size", _prefs.minimal_hash_bytes);
     } else if (strcmp(parts[1], "malformed") == 0) {
@@ -355,8 +362,17 @@ void Filter::handleCommand(FILESYSTEM* fs, char* command, char* reply) {
       if (strcmp(parts[2], "list") == 0) {
         listChannelNames(reply, FILTER_REPLY_SIZE);
       } else if (n >= 4 && strcmp(parts[2], "add") == 0) {
-        if (addChannel(parts[3])) {
-          sprintf(reply, "> Filter: channel %s added", parts[3]);
+        // mups: optional "hops <N>" (1-64); without it the channel is never forwarded
+        uint8_t hops = 0;
+        bool updated = false;
+        if (n >= 5 && (n != 6 || strcmp(parts[4], "hops") != 0 || !FilterMupsExt::parseHops(parts[5], &hops))) {
+          strcpy(reply, "> Filter: syntax error 'filter channel add <#name> [hops <1-64>]'");
+        } else if (addChannelMups(parts[3], hops, &updated) >= 0) {
+          if (hops > 0) {
+            sprintf(reply, "> Filter: channel %s %s, forwarded below %u hops", parts[3], updated ? "updated" : "added", (unsigned)hops);
+          } else {
+            sprintf(reply, "> Filter: channel %s %s", parts[3], updated ? "updated" : "added");
+          }
           save(fs);
         } else {
           strcpy(reply, "Failed");
@@ -369,7 +385,7 @@ void Filter::handleCommand(FILESYSTEM* fs, char* command, char* reply) {
           strcpy(reply, "Failed");
         }
       } else {
-        strcpy(reply, "> Filter: syntax error 'filter channel [list | add | remove] <#name | Public>'");
+        strcpy(reply, "> Filter: syntax error 'filter channel [list | add <#name> [hops <N>] | remove <#name>]'");   // mups: hops
       }
 
     // hash
@@ -440,7 +456,17 @@ void Filter::handleCommand(FILESYSTEM* fs, char* command, char* reply) {
     // path
     } else if (strcmp(parts[1], "path") == 0) {
       char hex[2 * FILTER_PATH_MAX_LEN + 1];
-      if (strcmp(parts[2], "list") == 0) {
+      if (strcmp(parts[2], "mode") == 0) {   // mups: path mode any | last
+        if (n == 3) {
+          sprintf(reply, "> Filter: path mode %s", _mups.pathLast() ? "last" : "any");
+        } else if (strcmp(parts[3], "last") == 0 || strcmp(parts[3], "any") == 0) {
+          _mups.setPathLast(strcmp(parts[3], "last") == 0);
+          sprintf(reply, "> Filter: path mode %s", parts[3]);
+          save(fs);
+        } else {
+          strcpy(reply, "> Filter: syntax error 'filter path mode [any | last]'");
+        }
+      } else if (strcmp(parts[2], "list") == 0) {
         FilterStat::formatPathList(reply, FILTER_REPLY_SIZE, _prefs.path_block, nullptr);
       } else if (n >= 4 && strcmp(parts[2], "add") == 0) {
         if (addPath(parts[3], hex)) {
@@ -659,6 +685,7 @@ bool Filter::removeChannel(const char* name) {
     ChannelDetails &ch = _prefs.filter_channels[i];
     if (strcmp(ch.name, name) == 0) {
       ch.name[0] = '\0';
+      _mups.clearChannel(i);   // mups
       return true;
     }
   }
@@ -703,11 +730,14 @@ void Filter::listChannelNames(char *out_buf, size_t out_size, bool with_counts) 
         if (name[0] == '\0') continue;
 
         mesh::Utils::toHex(channel_hex, _prefs.filter_channels[i].channel.hash, 1);
+        uint8_t hops = _mups.channelHops(i, _prefs.filter_channels[i].channel.secret);   // mups
+        char hops_txt[12] = "";
+        if (hops > 0) sprintf(hops_txt, " <%uh", (unsigned)hops);                        // mups: "#bots (a3) <3h"
         if (with_counts) {
-          b.add(listed > 0 ? ",%s (%s): %lu" : "%s (%s): %lu",
-                name, channel_hex, (unsigned long)_cnt.channel_slot[i]);
+          b.add(listed > 0 ? ",%s (%s)%s: %lu" : "%s (%s)%s: %lu",
+                name, channel_hex, hops_txt, (unsigned long)_cnt.channel_slot[i]);
         } else {
-          b.add(listed > 0 ? ",%s (%s)" : "%s (%s)", name, channel_hex);
+          b.add(listed > 0 ? ",%s (%s)%s" : "%s (%s)%s", name, channel_hex, hops_txt);
         }
         listed++;
     }
@@ -731,6 +761,8 @@ bool Filter::isValidUTF8(const uint8_t* data, uint8_t len) {
 bool Filter::load(FILESYSTEM* fs) {
   // mix the clock into the PRNG so devices don't drop the same packets in lockstep
   _rng_state ^= (_rtc->getCurrentTime() << 1) | 1u;
+
+  _mups.load(fs);   // mups: /filter_mups, independent of /filter_prefs
 
   if (fs == nullptr || !fs->exists(FILTER_PREFS_FILE)) return true;
 
@@ -828,5 +860,68 @@ bool Filter::save(FILESYSTEM* fs) const {
 
   file.write(reinterpret_cast<const uint8_t*>(&_prefs), sizeof(_prefs));
   file.close();
+  _mups.save(fs);   // mups: /filter_mups
   return true;
+}
+// ---------------------------------------------------------------------------
+// mups: extensions (see FilterMupsExt.h)
+// ---------------------------------------------------------------------------
+
+// Slot of the listed channel that drops this GRP_TXT/GRP_DATA packet, or -1.
+// A channel is recognised by its hash byte and the MAC under its key (ChannelMAC).
+// A channel with a hop limit only drops packets that have made that many hops or more.
+int Filter::blockedChannelSlot(const mesh::Packet* packet) const {
+  if (packet->payload_len <= PATH_HASH_SIZE + CIPHER_MAC_SIZE) return -1;
+  uint8_t channel_hash = packet->payload[0];
+  for (int i = 0; i < FILTER_CHANNEL_COUNT; i++) {
+    const ChannelDetails& ch = _prefs.filter_channels[i];
+    if (ch.name[0] == '\0' || channel_hash != ch.channel.hash[0]) continue;
+    if (!ChannelMAC::matches(ch.channel.secret, packet->payload, packet->payload_len)) continue;
+    // the key matched: this is the channel; it either drops the packet or nothing does
+    return _mups.channelDrops(i, ch.channel.secret, packet->getPathHashCount()) ? i : -1;
+  }
+  return -1;
+}
+
+// Adds a channel, or changes the hop limit of a channel already on the list.
+// hops 0 = never forwarded. Returns the slot, or -1 (empty name, list full).
+int Filter::addChannelMups(const char* name, uint8_t hops, bool* updated) {
+  *updated = false;
+  if (name == nullptr || name[0] == '\0') return -1;
+  int slot = -1;
+  for (int i = 0; i < FILTER_CHANNEL_COUNT; i++) {
+    if (strcmp(_prefs.filter_channels[i].name, name) == 0) { slot = i; *updated = true; break; }
+  }
+  if (slot < 0) {
+    if (!addChannel(name)) return -1;
+    for (int i = 0; i < FILTER_CHANNEL_COUNT; i++) {
+      if (strcmp(_prefs.filter_channels[i].name, name) == 0) { slot = i; break; }
+    }
+    if (slot < 0) return -1;
+  }
+  _mups.setChannel(slot, _prefs.filter_channels[slot].channel.secret, hops);
+  return slot;
+}
+
+// Path mode "last": a flood whose last path entry (the neighbour it was heard
+// from) is blocked is not taken in at all. MyMesh::filterRecvFloodPacket calls
+// this before the packet is marked as seen, so the same message via another
+// neighbour still gets through. The ACL priority exemption applies as everywhere.
+// Returns the slot of the matching prefix, or -1 (filter off, mode "any",
+// not a flood, exempt, or no match). Counts nothing.
+int Filter::lastHopSlot(const mesh::Packet* packet) {
+  if (!_prefs.filter_enabled || !_mups.pathLast()) return -1;
+  if (!packet->isRouteFlood()) return -1;
+  if (hasPriority(packet)) return -1;
+  return FilterMupsExt::findLastHop(packet->path, packet->getPathHashSize(), packet->getPathHashCount(),
+                                    _prefs.path_block, FILTER_PATH_COUNT);
+}
+
+// Counts a last-hop drop for `slot` (from lastHopSlot) and returns true when the
+// packet must be released; in dry-run it is counted but taken in (false).
+bool Filter::dropLastHop(const mesh::Packet* packet, int slot) {
+  FilterStat::recordPath(_cnt, slot);
+  uint8_t src;
+  if (srcHash(packet, &src)) FilterStat::recordSrc(_cnt, src);
+  return !drop(packet);   // drop() returns true in dry-run
 }

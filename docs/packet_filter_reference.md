@@ -45,7 +45,7 @@ that setting actually dropped. See [Statistics](#statistics).
 | `filter rate` | Current rate limits (incl. soft cutoff) |
 | `filter rate <type> <limit> <secs> [soft]` | Set a rate limit (optional soft cutoff) |
 | `filter channel list` | Blocked channels |
-| `filter channel add` / `filter channel remove` | Block or unblock a channel |
+| `filter channel add <#name> [hops <N>]` / `filter channel remove <#name>` | Block a channel, or forward it only below N hops (mups); unblock it |
 | `filter hash` | Current minimum path hash size |
 | `filter hash <bytes>` | Set the minimum path hash size |
 | `filter malformed` | Current malformed scan state |
@@ -55,6 +55,7 @@ that setting actually dropped. See [Statistics](#statistics).
 | `filter advert clear` | Forget every remembered advert origin |
 | `filter path list` | Blocked path prefixes |
 | `filter path add <hex>` / `filter path remove <hex>` | Block or unblock a path prefix |
+| `filter path mode` / `filter path mode any \| last` | Match any path entry (default) or only the last hop, before the packet is marked as seen (mups) |
 | `filter sender list` | Sender rules, in evaluation order |
 | `filter sender add <name> [secs] [prob]` | Block, throttle or dose a sender (see [Sender and text rules](#sender-and-text-rules)) |
 | `filter sender remove <name>` | Remove a sender rule |
@@ -406,6 +407,41 @@ Two things to know:
 
 Drops per prefix are reported by `filter stats path`.
 
+## Path mode (mups)
+
+```text
+filter path mode
+> Filter: path mode any
+filter path mode last
+> Filter: path mode last
+```
+
+| Mode | What is compared | When |
+| ---- | ---------------- | ---- |
+| `any` (default) | every entry of the path | when the packet is about to be forwarded, after it was marked as seen |
+| `last` | only the **last** path entry, i.e. the neighbour this repeater heard the packet from | when the packet arrives, **before** it is marked as seen |
+
+Use `last` to cut off one neighbour (for example a repeater that feeds floods
+from another area into the local mesh) without losing traffic that also reaches
+you another way:
+
+* In mode `any` the packet is marked as seen before the filter drops it. A
+  copy of the same message that arrives a moment later through a different
+  neighbour is then thrown away as a duplicate.
+* In mode `last` the packet from the blocked neighbour is not taken in at all,
+  so the copy through another neighbour is still received and forwarded.
+* A packet dropped in mode `last` is not processed by this repeater either
+  (it is not only kept from being forwarded). Packets to or from a contact in
+  the ACL stay exempt, as everywhere in the filter.
+* Only flood packets with at least one path entry are checked. Direct packets
+  and packets heard straight from their originator (empty path) are never
+  dropped by this check.
+* Dry-run applies: in dry-run the drop is counted, the packet is taken in.
+* The prefix rules above apply unchanged (aligned to the packet's hash size,
+  a prefix longer than the hash size never matches).
+
+The mode is stored in `/filter_mups` (see [Persistent Configuration](#persistent-configuration)).
+
 ---
 
 # Sender and Text Rules
@@ -521,7 +557,32 @@ filter channel remove #test
 
 Up to **16 channels** can be blocked.
 
-Only **Group Text (GRP_TXT)** packets are affected.
+**Group Text (GRP_TXT)** and, in mups, **Group Data (GRP_DATA)** packets are
+affected. A channel is recognised by its hash byte **and** the MAC under its
+key (mups), so other channels that happen to share the hash byte are not hit.
+
+## Hop limit per channel (mups)
+
+Instead of blocking a channel completely, it can be forwarded only near its
+origin:
+
+```text
+filter channel add #bots hops 3
+> Filter: channel #bots added, forwarded below 3 hops
+filter channel list
+#bots (44) <3h,#wardriving (81)
+```
+
+* `hops N` (1-64): the channel is forwarded while the packet has made fewer
+  than N hops; from N hops on it is dropped. Without `hops` the channel is
+  never forwarded.
+* `filter channel add` for a channel already on the list changes its setting
+  (`... updated`) instead of adding it twice. `filter channel add #bots`
+  without `hops` turns a hop limit back into a full block.
+* `<3h` in the list marks a hop limit of 3.
+* Drops count under `filter stats channel`, like full blocks.
+* The hop limits are stored in `/filter_mups`. If that file is missing or
+  damaged, every listed channel is blocked completely (the plain behaviour).
 
 ---
 
@@ -874,6 +935,20 @@ The following settings persist across reboots:
 
 Files written by older firmware are shorter; the settings they do not contain
 load at their defaults. The advert origin cache is not persisted.
+
+mups keeps its own additions in a second file, so that `/filter_prefs` stays
+exactly in the Dutch-MeshCore layout:
+
+```text
+/filter_mups
+```
+
+* Hop limit per blocked channel
+* Path mode (`any` / `last`)
+
+The file has a magic number, a version and a fixed size. A missing or damaged
+file is ignored: path mode `any`, no hop limits (every listed channel fully
+blocked). `filter reset` resets both files.
 
 ---
 
