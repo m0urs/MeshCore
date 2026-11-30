@@ -35,7 +35,7 @@ the firmware reports them as `v1.18.0.mups<n>` (test builds: `v1.18.0.dev-<hash>
 | PR #3595 | [nRF52: fix clock / uptime jump every 48.5 days](https://github.com/meshcore-dev/MeshCore/pull/3595) (author AkkerKid) | port branch `mu/pr-3595-ps18` | **new in mups18-4**, hand port, see [Changed behaviour](#changed-behaviour) |
 | Fixes from MeshCore `dev` | [meshcore-dev/MeshCore `dev`](https://github.com/meshcore-dev/MeshCore/tree/dev): `d6045b57` (#3950), `a751b4c3` (#3926), `d27a8bc1` (#3903), `e4f89eb9` ("sec patch"), `909cb38d` (#3835), `e296494d` (#3945, hand port) | branch `mu/upstream-fixes-ps18` | **new in mups18-4**, taken ahead of an official release, see [Changed behaviour](#changed-behaviour); merge conflict with PR #2834 resolved once, then automatic (rerere) |
 | Noise-floor fix | [IoTThinks PR #36](https://github.com/IoTThinks/MeshCore/pull/36) (Kernel-Error), so far only in IoTThinks `Dev-PS18` (`82be93f1`) | branch `mu/nf36-ps18` | **new in mups18-4**, taken ahead; removed again as soon as it is part of PowerSaving-v18 |
-| DMC packet filter | [Dutch-MeshCore `dmc-dev`](https://github.com/Dutch-MeshCore/MeshCore/tree/dmc-dev) (`7df3767c`) | port branch `mu/dmc-filter-ps18` | **repeater only, off by default and in dry-run mode** (after `filter on` it only counts until `filter dryrun off`), own fixes and defaults as in mups17; filter files updated to the Dutch state `ecfb2d41`; advert cache 1024 entries (since mups18-4) |
+| DMC packet filter | [Dutch-MeshCore `dmc-dev`](https://github.com/Dutch-MeshCore/MeshCore/tree/dmc-dev) (`7df3767c`) | port branch `mu/dmc-filter-ps18` | **repeater only, off by default and in dry-run mode** (after `filter on` it only counts until `filter dryrun off`), own fixes and defaults as in mups17; filter files updated to the Dutch state `ecfb2d41`; since mups18-4: advert cache 1024 entries, hop limit per channel, group data (GRP_DATA) in the channel list, `filter path mode` (idea: [marcelverdult/meshcore_filter](https://github.com/marcelverdult/meshcore_filter)) |
 | Airtime reserve for scoped floods | idea and design from [ACETyr/MeshCore](https://github.com/ACETyr/MeshCore) | port branch `mu/scoped-reserve-ps18` | same as mups17: **repeater only, off by default** |
 | Own changes | branch `mu/mups18-own` | merge | default settings (radio preset, 10 % duty cycle, repeater values), this document; since mups18-4 also the cherry-picks from MeshCore `dev` `35379365` (CLI reply buffer, #3807) and `483b310a` (CC310 mutex, #3849 – no effect in mups, see below) |
 
@@ -122,6 +122,27 @@ more than 5 hops away cannot be administered reliably anyway. To allow more, set
 overwrites the oldest entry, so a node can be forgotten before the advert window (`filter advert <h>`)
 ends; with 256 entries a repeater reported a full cache after about 37 hours. The cache lives in RAM
 only (8 bytes per entry, +6 KB). `filter stats advert` shows `cache x/1024`.
+
+**Extensions (new in mups18-4, own code in `examples/simple_repeater/FilterMupsExt.h`; idea from
+[marcelverdult/meshcore_filter](https://github.com/marcelverdult/meshcore_filter)):**
+
+- **Hop limit per channel:** `filter channel add <#name> hops <N>` (N = 1-64) forwards a listed channel
+  only while the packet has made fewer than N hops; without `hops` the channel is blocked as before.
+  Adding a listed channel again changes its setting; `filter channel list` marks a limit as `<3h`.
+- **Group data:** the channel list now also covers group data (`GRP_DATA`), not only group texts.
+  A channel that is already blocked therefore blocks its group data too.
+- **`filter path mode any|last`:** `any` (default, behaviour as before) compares every path entry when
+  the packet is about to be forwarded, after it was marked as seen. `last` compares only the last path
+  entry, i.e. the neighbour the packet was heard from, when the packet arrives and **before** it is
+  marked as seen: the same message through another neighbour is still received and forwarded. A packet
+  dropped in mode `last` is not processed by the repeater at all; ACL contacts stay exempt, dry-run
+  counts instead of dropping. One setting for all `filter path` entries.
+- **Storage:** hop limits and path mode are kept in the new file `/filter_mups` (magic, version, fixed
+  size), so `/filter_prefs` stays exactly in the Dutch layout. A missing or damaged `/filter_mups` gives
+  the previous behaviour (path mode `any`, every listed channel fully blocked). `filter reset` resets both
+  files.
+
+Details: [`docs/packet_filter_reference.md`](docs/packet_filter_reference.md) (Path mode, Hop limit per channel).
 
 Not taken over from `dmc-dev`: `dc.gate` / true TX duty window, the region fix for
 transport code 0, the companion receive filter, companion SNMP / OTA – they are
@@ -368,6 +389,9 @@ Same as mups17 for PR #3536, PR #3260, PR #2834 and PR #1349 – see
   ([m0urs/MeshCore#27](https://github.com/m0urs/MeshCore/issues/27)).
 - **CLI reply buffers (#3807):** stack-buffer overflow in the CLI reply buffers fixed (Repeater, Room
   Server, Sensor, Companion).
+- **Packet filter: group data (Repeater):** channels on the `filter channel` list now also block group
+  data (`GRP_DATA`). Only relevant with the filter on and `filter dryrun off`. New options: hop limit
+  per channel and `filter path mode` (see [DMC packet filter](#dmc-packet-filter)).
 - **CC310 mutex (#3849):** taken over as in MeshCore `dev`, but without effect in mups: PowerSaving-v18
   has the CC310 hardware crypto (`USE_CC310_HW_CRYPTO`) switched off.
 
@@ -435,4 +459,4 @@ Set in `examples/simple_repeater/MyMesh.cpp`, block `// ---- mups: own defaults`
 | `mups18-1` | 2026-10-28 | PowerSaving-v18 (MeshCore v1.18.0) + PR #1349, #2834, #3260, #3536, #2586 + PR #2670 (partial) + DMC packet filter + airtime reserve + own defaults |
 | `mups18-2` | 2026-11-06 | Same base and PRs as `mups18-1`, with PowerSaving-v18 as of 2026-11-04. New in the repeater: `get rx.errors` (`snr`, `rssi`, `len`, `last`), `get cad` with blocked and forced counters, fix of the busy-wait timer in the channel check (PR #2670 interplay), trailing blanks in CLI commands are ignored (Repeater, Room Server, Sensor). Changed defaults (new install only): `advert.interval` 238 min (was 240), `agc.reset.interval` 0 = off (official default; was 12 s), filter hop limit for REQ, RESPONSE and ANON_REQ 5 (was 6). Packet filter: `filter age` now also drops messages stamped in the future (Dutch-MeshCore `47d3d2de`, see Changed behaviour). Docs: `MUPS18-HOWTO.md`, notes on diagnosing receive errors. |
 | `mups18-3` | 2026-11-15 | Same PRs as `mups18-2`, with [PowerSaving-v18](https://github.com/IoTThinks/MeshCore/tree/PowerSaving-v18) as of 2026-11-14 (companion GPS follows `powersaving`, companion CLI `gps` commands, GPS fix for GAT562 30S, INA228 support). **Removed:** the trailing-blank trim of `mups18-2` – it broke official commands that need a trailing blank ("Remove all neighbours" in the app = `neighbor.remove `, `set owner.info ` with an empty value). PR #2670 port: TRACE resends are cancelled when the downstream forward is overheard, the last TRACE hop sends once through the normal channel check (contributed by Sebastian van de Meer). |
-| `mups18-4` | 2026-11-30 | [PowerSaving-v18](https://github.com/IoTThinks/MeshCore/tree/PowerSaving-v18) as of `3957b6f4`: `outpath` now from the base (PR #2586 removed from the list), BLE tuning and light sleep for ESP32 companions, companion CLI `buzzer`, RXPS timer fix, board changes. New: PR #3595 (nRF52 clock/uptime jump), fixes from MeshCore `dev` (#3950, #3926, #3903, sec patch, #3835, #3945), noise-floor fix IoTThinks PR #36 (ahead of PowerSaving-v18), CLI reply buffer fix #3807, CC310 cherry-pick (no effect). PR #2670 port aligned with PR head `9ef20a07` (companion resend ratio). Packet filter: advert cache 1024 (was 256). Docs: what the filter hop limit for REQ/RESPONSE/ANON_REQ affects. |
+| `mups18-4` | 2026-11-30 | [PowerSaving-v18](https://github.com/IoTThinks/MeshCore/tree/PowerSaving-v18) as of `3957b6f4`: `outpath` now from the base (PR #2586 removed from the list), BLE tuning and light sleep for ESP32 companions, companion CLI `buzzer`, RXPS timer fix, board changes. New: PR #3595 (nRF52 clock/uptime jump), fixes from MeshCore `dev` (#3950, #3926, #3903, sec patch, #3835, #3945), noise-floor fix IoTThinks PR #36 (ahead of PowerSaving-v18), CLI reply buffer fix #3807, CC310 cherry-pick (no effect). PR #2670 port aligned with PR head `9ef20a07` (companion resend ratio). Packet filter: advert cache 1024 (was 256), hop limit per channel (`filter channel add <#name> hops <N>`), group data in the channel list, `filter path mode any|last`, new file `/filter_mups`. Docs: what the filter hop limit for REQ/RESPONSE/ANON_REQ affects. |
