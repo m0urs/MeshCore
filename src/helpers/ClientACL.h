@@ -25,6 +25,7 @@ struct ClientInfo {
   uint8_t shared_secret[PUB_KEY_SIZE];
   uint32_t last_timestamp;   // by THEIR clock  (transient)
   uint32_t last_login_timestamp;   // by THEIR clock, login packets only (transient)
+  uint32_t last_req_timestamp;     // by THEIR clock, REQ packets only (transient, upstream sec patch e4f89eb9)
   uint32_t last_activity;    // by OUR clock    (transient)
   union  {
     struct {
@@ -66,7 +67,7 @@ public:
   bool clear();
 
   ClientInfo* getClient(const uint8_t* pubkey, int key_len);
-  ClientInfo* putClient(const mesh::Identity& id, uint8_t init_perms);
+  ClientInfo* putClient(const mesh::Identity& id, uint8_t init_perms);  // returns NULL if table is full and all entries are admins
   bool applyPermissions(const mesh::LocalIdentity& self_id, const uint8_t* pubkey, int key_len, uint8_t perms);
 
   int getNumClients() const { return num_clients; }

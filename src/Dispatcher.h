@@ -114,6 +114,7 @@ typedef uint32_t  DispatcherAction;
 #define ERR_EVENT_FULL              (1 << 0)
 #define ERR_EVENT_CAD_TIMEOUT       (1 << 1)
 #define ERR_EVENT_STARTRX_TIMEOUT   (1 << 2)
+#define ERR_EVENT_DIAG1             (1 << 8)    // role-specific error flag
 
 // Pool-shedding backpressure: when the free packet pool (slots available for allocNew/RX) drops
 // to or below this threshold, skip DIRECT resends (resendPacket) to protect RX liveness. The
