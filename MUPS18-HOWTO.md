@@ -186,7 +186,7 @@ Ablauf, wie er für `mups18-1` gelaufen ist (Entwurf prüfen, dann veröffentlic
 
 ```bash
 cd ~/meshcore/Firmware-MU
-ls */*-v1.18.0.mupsN* | wc -l              # erwartet: 2 Dateien je Modell in MODELS (mc-build.sh); mups18-3: 54
+ls */*-v1.18.0.mupsN* | wc -l              # erwartet: 2 Dateien je Modell in MODELS (mc-build.sh); mups18-3/-4: 54
 gh release create mups18-N --repo m0urs/MeshCore \
   --title "mups18-N (v1.18.0.mupsN)" \
   --notes-file /mnt/c/TEMP/CLAUDE/release-mups18-N.md \
@@ -195,7 +195,7 @@ gh release create mups18-N --repo m0urs/MeshCore \
 ```
 
 - **Die Dateien:** je ESP32-Modell `*.bin` + `*-merged.bin`, je nRF52-Modell `*.zip` + `*.uf2`, also 2 je Modell.
-  Maßgeblich ist die Liste `MODELS` in `mc-build.sh` (mups18-1: 8 Modelle / 16 Dateien, mups18-3: 27 Modelle / 54 Dateien).
+  Maßgeblich ist die Liste `MODELS` in `mc-build.sh` (mups18-1: 8 Modelle / 16 Dateien, mups18-3 und mups18-4: 27 Modelle / 54 Dateien).
 - `--draft` legt zunächst nur einen **Entwurf** an. Im Web (`https://github.com/m0urs/MeshCore/releases`)
   Entwurf und Dateien ansehen, dann „Publish release“.
 - **Nicht** „Set as a pre-release“ / `--prerelease` verwenden: Ein Pre-Release zählt nicht als „Latest“, und dann
@@ -203,6 +203,33 @@ gh release create mups18-N --repo m0urs/MeshCore \
 - Beschreibung aus `MUPS18.md` (What is included, Changed defaults) zusammenstellen; Vorlage:
   `release-mups18-1.md`. Link auf die Doku immer auf den **Tag**: `https://github.com/m0urs/MeshCore/blob/mups18-N/MUPS18.md`.
 - **Nicht anhängen:** WLAN-Firmware, die mit echten Zugangsdaten aus `platformio.local.ini` gebaut wurde.
+
+### Entwurf per Kommandozeile veröffentlichen (statt im Web)
+
+So lief es bei `mups18-4`. `gh release edit mups18-N` findet einen Entwurf nicht zuverlässig, deshalb über die
+Release-ID:
+
+```bash
+# 1. ID des Entwurfs holen
+gh api repos/m0urs/MeshCore/releases --jq '.[]|select(.draft and .tag_name=="mups18-N")|.id'
+
+# 2. Veröffentlichen – tag_name IMMER mitgeben (siehe Stolperstein unten)
+gh api -X PATCH repos/m0urs/MeshCore/releases/<ID> \
+  -F draft=false -f make_latest=true -f tag_name=mups18-N --jq '.tag_name,.draft,.html_url'
+
+# 3. Prüfen: kein Platzhalter-Tag auf GitHub
+git ls-remote --tags origin 'untagged*'                       # muss leer sein
+```
+
+**Stolperstein (mups18-4):** Ohne `tag_name` hing das veröffentlichte Release an einem Platzhalter-Tag
+`untagged-<hex>`, und GitHub legte diesen Tag sogar an (leichtgewichtig, auf demselben Commit). Behebung:
+
+```bash
+gh api -X PATCH repos/m0urs/MeshCore/releases/<ID> -f tag_name=mups18-N --jq .tag_name   # Release umhängen
+git push origin :refs/tags/untagged-<hex>                                                  # Platzhalter-Tag löschen
+```
+
+Danach die Prüfungen unten durchgehen.
 
 ### Zeiger-Branch `mups18-release` (nach jedem Release)
 
@@ -666,6 +693,7 @@ git tag -d <fremder-tag>                              # z. B. versehentlich geho
 | WLAN-Companion verbindet nach dem Update nicht mehr | Zugangsdaten gingen verloren: `set wifi.ssid …`, `set wifi.pwd …`, Neustart |
 | Befehl `get pin` / `wifi_ssid` unbekannt | gibt es in mups18 nicht mehr (siehe [12](#12-geräte-konfigurieren)) |
 | `strings` nicht gefunden | `sudo apt install binutils`; Alternative: `grep -a` |
+| Veröffentlichtes Release zeigt Tag `untagged-<hex>` | beim Publish per API fehlte `tag_name` → Release umhängen, Platzhalter-Tag löschen ([4](#4-github-release)) |
 | `gh release view --json isLatest` → unknown field | Feld gibt es nicht; `publishedAt` und `gh api repos/m0urs/MeshCore/releases/latest --jq .tag_name` nutzen |
 | Heruntergeladene `.sh` lässt sich nicht öffnen | als `.txt` herunterladen, mit `mv … .sh` umbenennen, `chmod +x` |
 | Neue Defaults wirken nicht | Gerät hat gespeicherte Einstellungen → per CLI setzen oder Einstellungen löschen |
