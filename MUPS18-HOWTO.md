@@ -13,7 +13,7 @@ als **„(aus dem Code, nicht am Gerät getestet)“** dabei.
 1. [Überblick: Branches, Remotes, Skripte, Pfade](#1-überblick)
 2. [Normaler Ablauf: neu bauen und kompilieren](#2-normaler-ablauf)
 3. [Release: Tag setzen, löschen, neu setzen](#3-release-tags)
-4. [GitHub-Release anlegen](#4-github-release)
+4. [GitHub-Release anlegen](#4-github-release) (auch [Pre-Release / rc](#pre-release-rc))
 5. [Voreinstellungen ändern](#5-voreinstellungen-ändern)
 6. [Eigene Code-Änderungen](#6-eigene-code-änderungen)
 7. [PR hinzufügen oder entfernen](#7-pr-hinzufügen-oder-entfernen)
@@ -250,6 +250,70 @@ gh api repos/m0urs/MeshCore/releases/latest --jq .tag_name     # → mups18-N
 ```
 
 (`gh release view --json isLatest` gibt es nicht.) Danach die Webseite prüfen (Versionsnummer im Text, Links).
+
+### Pre-Release (rc)
+
+Vor einem Release kann ein getesteter Stand als **Pre-Release** veröffentlicht werden, damit andere ihn testen.
+Erstmals so gemacht mit `mups18-5-rc1` (2026-12-02).
+
+- **Tag:** `mups18-<N>-rc<M>` → Firmware `v1.18.0.mups<N>-rc<M>` (`mc-build.sh`; steht auf demselben Commit auch
+  `mups18-<N>`, gewinnt der Release-Tag). `build-mups18.sh` nimmt nur `mups18-<N>` oder `mups18-<N>-rc<M>` an.
+- **Jede Änderung am Build = neuer rc** (`rc2`, `rc3` …), nie ein rc überschreiben. Ältere rc-Releases werden
+  gelöscht, sobald es ein neueres gibt (Entscheidung Michael).
+- **Nie „Latest“:** `prerelease=true`, `make_latest=false` – das letzte stabile Release bleibt Latest.
+- Release-Text: Pre-Release-Hinweis oben (Link auf das stabile Release und die Issues), Änderungen gegenüber dem
+  letzten Release, geänderte Defaults mit Befehlen zum Nachziehen, „What to look at“; keine Teststatus-Aussagen.
+
+Ablauf:
+
+```bash
+# 1. getesteten Stand taggen (ohne Neubau; build-mups18.sh würde neue Upstream-Stände holen)
+cd ~/meshcore/MeshCore && git switch mups18
+git tag -a mups18-5-rc1 <commit> -m "Pre-release mups18-5-rc1"
+git push origin mups18-5-rc1
+#    alternativ neu bauen und taggen: ~/meshcore/build-mups18.sh mups18-5-rc2
+
+# 2. alle Modelle bauen: ~/meshcore/mc-build.sh, Kopf zeigt v1.18.0.mups5-rc1, Menü 1
+#    (Upload-Angebot meldet "kein sichtbares Release" – gewollt, Dateien kommen in Schritt 4)
+
+# 3. prüfen: 58 Dateien, WLAN-Image nur mit Platzhaltern (myssid 2x, mypwd 1x wie bei mups18-4)
+cd ~/meshcore/Firmware-MU
+ls */*-v1.18.0.mups5-rc1.bin */*-v1.18.0.mups5-rc1-merged.bin */*-v1.18.0.mups5-rc1.zip */*-v1.18.0.mups5-rc1.uf2 | wc -l
+strings Heltec_v3_companion_radio_wifi/Heltec_v3_companion_radio_wifi-v1.18.0.mups5-rc1.bin | grep -n -x -e myssid -e mypwd
+
+# 4. Entwurf mit allen Dateien anlegen (gibt eine Adresse .../releases/tag/untagged-<hex> aus)
+gh release create mups18-5-rc1 --repo m0urs/MeshCore --verify-tag --draft --prerelease \
+  --title "mups18-5-rc1 – MeshCore v1.18.0.mups5-rc1 (pre-release)" \
+  --notes-file /mnt/c/TEMP/CLAUDE/release-mups18-5-rc1.md \
+  */*-v1.18.0.mups5-rc1.bin */*-v1.18.0.mups5-rc1-merged.bin */*-v1.18.0.mups5-rc1.zip */*-v1.18.0.mups5-rc1.uf2
+
+# 5. Entwurf über die ausgegebene untagged-Adresse finden und prüfen (ID, assets=58)
+gh api repos/m0urs/MeshCore/releases/tags/untagged-<hex> \
+  --jq '"\(.id) \(.tag_name) draft=\(.draft) prerelease=\(.prerelease) assets=\(.assets|length)"'
+
+# 6. veröffentlichen – tag_name immer mitgeben, nicht Latest
+gh api -X PATCH repos/m0urs/MeshCore/releases/<ID> \
+  -F draft=false -F prerelease=true -f make_latest=false -f tag_name=mups18-5-rc1 \
+  --jq '"\(.tag_name) draft=\(.draft) prerelease=\(.prerelease) \(.html_url)"'
+git ls-remote --tags origin 'untagged*'                        # muss leer sein
+gh api repos/m0urs/MeshCore/releases/latest --jq .tag_name     # muss das letzte stabile Release bleiben
+
+# 7. lokalen Flasher aktualisieren: mc-build.sh Menü 7 (rc-Builds erscheinen als "MUPS-rc")
+```
+
+**Stolperstein (mups18-5-rc1):** Der Entwurf war weder im Browser noch in `gh api repos/m0urs/MeshCore/releases`
+(Liste) zu sehen, obwohl er mit allen Dateien existierte. Nur die Abfrage über die untagged-Adresse (Schritt 5) oder
+die ID findet ihn. Deshalb nicht vorschnell einen zweiten Entwurf anlegen.
+
+Altes rc-Release löschen, wenn ein neueres veröffentlicht ist (Release, dann Tag):
+
+```bash
+gh api repos/m0urs/MeshCore/releases/tags/mups18-5-rc1 --jq '"\(.id) \(.tag_name) prerelease=\(.prerelease)"'
+gh api -X DELETE repos/m0urs/MeshCore/releases/<ID>
+git push origin :refs/tags/mups18-5-rc1 && git tag -d mups18-5-rc1
+```
+
+Lokale Dateien alter rc-Builds räumt `mc-build.sh` Menü 6 auf (neuester RC je Modell bleibt).
 
 ---
 
