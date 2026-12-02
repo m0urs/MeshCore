@@ -120,6 +120,11 @@ typedef uint32_t  DispatcherAction;
   #define POOL_SHED_FREE_THRESHOLD  6
 #endif
 
+// mups: events passed to Dispatcher::onResendEvent() (resend diagnostics, no effect on behaviour)
+#define RESEND_EV_START   0   // first resend of a packet was queued (a resend sequence begins)
+#define RESEND_EV_CANCEL  1   // a queued resend was dropped: downstream forward or final-hop ACK heard
+#define RESEND_EV_END     2   // a resend was transmitted and no further resend follows (no echo before it)
+
 // Resend window model. The resend must wait for the DOWNSTREAM relay's forward to arrive and
 // cancel it via isRetryMatch. The forward latency decomposes into:
 //   - a fixed part: relay processing + LBT/CAD-retry (in 120ms units) + optional dwell + scheduling,
@@ -225,6 +230,10 @@ protected:
   virtual void logTx(Packet* packet, int len) { }
   virtual void logTxFail(Packet* packet, int len) { }
   virtual const char* getLogDateTime() { return ""; }
+  // mups: diagnostic hook for repeated sending (PR #2670). Called with one of the RESEND_EV_*
+  // codes; 'pkt' is the queued/sent packet (path = remaining route, path[0] = next hop). The default
+  // does nothing; the repeater counts the events per next hop (CLI 'get resend.hops').
+  virtual void onResendEvent(const Packet* pkt, uint8_t event) { }
 
   virtual float getAirtimeBudgetFactor() const;
   virtual int calcRxDelay(float score, uint32_t air_time) const;

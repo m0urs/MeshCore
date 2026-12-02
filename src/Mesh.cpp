@@ -60,6 +60,7 @@ DispatcherAction Mesh::onRecvPacket(Packet* pkt) {
             if (pkt->isRetryMatch(q)) {
               Packet *removed = _mgr->removeOutboundByIdx(qi);
               if (removed) {
+                onResendEvent(removed, RESEND_EV_CANCEL);   // mups: diagnostics
                 MESH_DEBUG_PRINTLN("%s Mesh::onRecvPacket(): downstream forwarded queued TRACE resend, canceling",
                                    getLogDateTime());
                 _mgr->free(removed);
@@ -149,7 +150,10 @@ DispatcherAction Mesh::onRecvPacket(Packet* pkt) {
                                  "retransmit (attempt=%d)",
                                  getLogDateTime(), queued_pkt->sending_attempts);
               Packet *removed = _mgr->removeOutboundByIdx(i);
-              if (removed) _mgr->free(removed);
+              if (removed) {
+                onResendEvent(removed, RESEND_EV_CANCEL);   // mups: diagnostics
+                _mgr->free(removed);
+              }
               return ACTION_RELEASE; // don't process further: confirmed successful forwarding
             }
           }
@@ -483,7 +487,10 @@ void Mesh::cancelPendingFinalHopResend() {
       MESH_DEBUG_PRINTLN("%s Mesh::cancelPendingFinalHopResend(): ACK heard, canceling oldest "
                          "final-hop resend (queued) %s", getLogDateTime(), queued->getHashHex());
       Packet* removed = _mgr->removeOutboundByIdx(i);
-      if (removed) _mgr->free(removed);
+      if (removed) {
+        onResendEvent(removed, RESEND_EV_CANCEL);   // mups: diagnostics
+        _mgr->free(removed);
+      }
       return;
     }
   }

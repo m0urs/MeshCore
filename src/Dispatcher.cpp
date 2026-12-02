@@ -120,6 +120,8 @@ void Dispatcher::loop() {
       }
       // allow for possible retransmission for reliability
       if (!resendPacket(outbound)) {
+        // mups: this was the last resend of a sequence and no echo cancelled it beforehand
+        if (outbound->sending_attempts > 0 && outbound->isRouteDirect()) onResendEvent(outbound, RESEND_EV_END);
         releasePacket(outbound); // return to pool
       }
       outbound = NULL;
@@ -447,6 +449,7 @@ bool Dispatcher::resendPacket(mesh::Packet *packet) {
       (packet->getPathHashCount() > 0 ||
        (packet->final_hop_ack_resend && packet->sending_attempts == 0))) {
     packet->sending_attempts++;
+    if (packet->sending_attempts == 1) onResendEvent(packet, RESEND_EV_START);   // mups: diagnostics
 
     MESH_DEBUG_PRINTLN("Dispatcher::resendPacket %s attempt=%d", packet->getHashHex(),
                        packet->sending_attempts);
