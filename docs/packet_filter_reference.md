@@ -110,6 +110,13 @@ filter reset
 This resets the settings, not the counters. Statistics are cleared by
 `clear stats` and on reboot.
 
+mups: on a new install (no stored filter settings) and after `filter reset` the
+channel list starts with `#bot`, `#test`, `#ping` and `#wetter` (each forwarded
+below 3 hops) and `#wardriving` (never forwarded). The filter itself stays off
+and in dry-run, so these entries only take effect after `filter on` and
+`filter dryrun off`. A repeater that already has stored filter settings keeps
+its own list.
+
 ## Dry-run
 
 Not sure a limit is right? Turn on dry-run: every rule is evaluated and every

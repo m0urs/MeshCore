@@ -150,6 +150,7 @@ public:
     memset(_text_last, 0, sizeof(_text_last));
     applyPrefs();                 // mups: limiters kept the old limits until reboot (Dutch initLimiters + advert window)
     _mups.reset();                // mups: extension settings back to their defaults too
+    applyMupsChannelDefaults();   // mups: default channel list (FilterDefaultsMups.h)
   }
   void resetStats(void) { _cnt.reset(); }
   bool allowPacketForward(const mesh::Packet *packet);
@@ -162,6 +163,7 @@ public:
   void formatResponse(char *reply, ResponseType rtype);
   bool addChannel(const char *name, bool hash_only = false);
   int addChannelMups(const char *name, bool hash_only, uint8_t hops, bool *updated);   // mups: add or update, with hop limit
+  void applyMupsChannelDefaults();   // mups: channel list of a new install / 'filter reset'
   bool removeChannel(const char *name);
   static bool getChannelHash(const char *name, mesh::GroupChannel *gc);
   void listChannelNames(char *out_buf, size_t out_size, bool with_counts = false);

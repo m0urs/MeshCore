@@ -815,7 +815,12 @@ bool Filter::load(FILESYSTEM* fs) {
 
   _mups.load(fs);   // mups: /filter_mups, independent of /filter_prefs
 
-  if (fs == nullptr || !fs->exists(FILTER_PREFS_FILE)) return true;
+  // mups: no /filter_prefs yet = new install (or erased settings): add the default channel list.
+  // A repeater with a stored /filter_prefs keeps its own list; nothing is added there.
+  if (fs == nullptr || !fs->exists(FILTER_PREFS_FILE)) {
+    applyMupsChannelDefaults();
+    return true;
+  }
 
 #if defined(RP2040_PLATFORM)
   File file = fs->open(FILTER_PREFS_FILE, "r");
@@ -955,6 +960,15 @@ int Filter::addChannelMups(const char* name, bool hash_only, uint8_t hops, bool*
     }
   }
   return -1;
+}
+
+// Adds the channels of MUPS_FILTER_DEFAULT_CHANNELS (FilterDefaultsMups.h) with their hop
+// limits. Called only when there is no stored channel list: new install and 'filter reset'.
+void Filter::applyMupsChannelDefaults() {
+  bool updated;
+  for (size_t i = 0; i < sizeof(MUPS_FILTER_DEFAULT_CHANNELS) / sizeof(MUPS_FILTER_DEFAULT_CHANNELS[0]); i++) {
+    addChannelMups(MUPS_FILTER_DEFAULT_CHANNELS[i].name, false, MUPS_FILTER_DEFAULT_CHANNELS[i].hops, &updated);
+  }
 }
 
 // Path mode "last": a flood whose last path entry (the neighbour it was heard

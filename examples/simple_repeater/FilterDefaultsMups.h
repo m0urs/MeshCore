@@ -15,6 +15,18 @@
 #define MUPS_FILTER_REQ_HOPS        5   // hop limit for REQ (00), RESPONSE (01), ANON_REQ (07); was 6 in mups18-1
 #define MUPS_FILTER_HOPS_OFF       64   // "no hop limit" (flood.max applies)
 
+// Channel list of a new install / 'filter reset' (applied by Filter::applyMupsChannelDefaults()).
+// hops > 0: forwarded while the packet has made fewer hops ("filter channel add <#name> hops <N>");
+// hops 0: never forwarded. Matched by key, like "filter channel add <#name>".
+struct MupsDefaultChannel { const char* name; uint8_t hops; };
+static const MupsDefaultChannel MUPS_FILTER_DEFAULT_CHANNELS[] = {
+  { "#bot", 3 },
+  { "#test", 3 },
+  { "#ping", 3 },
+  { "#wetter", 3 },
+  { "#wardriving", 0 },
+};
+
 inline void mupsFilterDefaults(FilterPrefs& p) {
   p.dryrun = true;                 // 'filter on' only counts until 'filter dryrun off'
   p.minimal_hash_bytes = 1;        // accept 1-byte path hashes
