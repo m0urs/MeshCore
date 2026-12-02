@@ -45,7 +45,7 @@ that setting actually dropped. See [Statistics](#statistics).
 | `filter rate` | Current rate limits (incl. soft cutoff) |
 | `filter rate <type> <limit> <secs> [soft]` | Set a rate limit (optional soft cutoff) |
 | `filter channel list` | Blocked channels |
-| `filter channel add <#name> [hops <N>]` / `filter channel remove <#name>` | Block a channel, or forward it only below N hops (mups); unblock it |
+| `filter channel add [hash] <#name> [hops <N>]` / `filter channel remove <#name>` | Block a channel (by key, or by hash byte only), or forward it only below N hops (mups); unblock it |
 | `filter hash` | Current minimum path hash size |
 | `filter hash <bytes>` | Set the minimum path hash size |
 | `filter malformed` | Current malformed scan state |
@@ -262,6 +262,10 @@ The drops this limit caused are reported by `filter stats rate`.
 This allows up to **20 Group Text packets every 60 seconds**.
 
 Setting the limit to **0** disables rate limiting for that packet type.
+
+Group Text (type 05) is counted last: after the channel block list, the
+malformed scan, the age limit and the sender/text rules. Traffic those already
+drop never uses up the group-text budget that the remaining channels share.
 
 ## Soft cutoff
 
@@ -523,8 +527,10 @@ List blocked channels, with the channel hash byte the filter matches on:
 
 ```text
 filter channel list
-#bot (a3),#test (5c)
+#bot (a3),#test (5c hash)
 ```
+
+`hash` marks an entry added with `filter channel add hash` (see below).
 
 With nothing blocked the reply is `None`. Drops per channel are reported by
 `filter stats channel`.
@@ -542,6 +548,30 @@ filter channel add #bot
 > Filter: channel #bot added
 ```
 
+The channel hash is one byte, so about one channel in 256 shares it with
+`#bot`. A packet with a matching hash byte is therefore only dropped when its
+MAC also checks out under the key of `#bot` (the key the apps derive from the
+name). Other channels with the same hash byte are still forwarded.
+
+A channel name is at most 31 characters, including the `#`. A longer name is
+refused with `Failed`.
+
+Block on the hash byte alone, including every other channel that shares it:
+
+```text
+filter channel add hash <channel_name>
+```
+
+Example:
+
+```text
+filter channel add hash #test
+> Filter: channel #test added (hash only)
+```
+
+Adding a channel that is already on the list switches it between the two
+modes. Entries saved by older firmware load as key entries.
+
 Remove a blocked channel:
 
 ```text
@@ -558,8 +588,8 @@ filter channel remove #test
 Up to **16 channels** can be blocked.
 
 **Group Text (GRP_TXT)** and, in mups, **Group Data (GRP_DATA)** packets are
-affected. A channel is recognised by its hash byte **and** the MAC under its
-key (mups), so other channels that happen to share the hash byte are not hit.
+affected. In mups, group data is rate-limited after the channel list as well,
+like group text, so blocked traffic does not use up the shared budget.
 
 ## Hop limit per channel (mups)
 
@@ -567,18 +597,22 @@ Instead of blocking a channel completely, it can be forwarded only near its
 origin:
 
 ```text
-filter channel add #bots hops 3
-> Filter: channel #bots added, forwarded below 3 hops
+filter channel add #bot hops 3
+> Filter: channel #bot added, forwarded below 3 hops
 filter channel list
-#bots (44) <3h,#wardriving (81)
+#bot (CA) <3h,#wardriving (81)
 ```
+
+Both options can be combined: `filter channel add hash #test hops 3` matches on
+the hash byte alone and forwards below 3 hops (`#test (D9 hash) <3h` in the list).
 
 * `hops N` (1-64): the channel is forwarded while the packet has made fewer
   than N hops; from N hops on it is dropped. Without `hops` the channel is
   never forwarded.
 * `filter channel add` for a channel already on the list changes its setting
-  (`... updated`) instead of adding it twice. `filter channel add #bots`
-  without `hops` turns a hop limit back into a full block.
+  (`... updated`) instead of adding it twice: match mode and hop limit are both
+  set again, so `filter channel add #bot` without `hops` turns a hop limit back
+  into a full block, and without `hash` back into a key match.
 * `<3h` in the list marks a hop limit of 3.
 * Drops count under `filter stats channel`, like full blocks.
 * The hop limits are stored in `/filter_mups`. If that file is missing or
@@ -663,7 +697,9 @@ When enabled, Group Text packets are checked for:
 
 The ±1 week check is skipped while the repeater's clock has not been set (see
 [Message age limit](#message-age-limit)); a zero timestamp is always rejected.
-The malformed scan reads the Public channel only.
+The malformed scan reads the Public channel only. A packet the Public key cannot
+open (a private channel whose hash byte happens to equal Public's, `11`) is not
+judged and passes.
 
 Default:
 
@@ -726,19 +762,19 @@ Display per-packet-type statistics:
 
 ```text
 filter count
-[TYPE: HOPS,RATE]
-00: 0,0
-01: 0,0
-02: 0,0
-03: 0,0
-04: 0,0
-05: 2,10
-06: 0,0
-07: 0,0
-08: 0,0
-09: 0,0
-10: 0,0
-11: 0,0
+[TYPE: HOPS, RATE]
+00: 0, 0
+01: 0, 0
+02: 0, 0
+03: 0, 0
+04: 0, 0
+05: 2, 10
+06: 0, 0
+07: 0, 0
+08: 0, 0
+09: 0, 0
+10: 0, 0
+11: 0, 0
 ```
 
 Meaning:
@@ -816,7 +852,7 @@ rather than abuse — nodes flood with 1-byte path hashes by default.
 
 ```text
 filter stats channel
-#bot (a3): 412,#test (5c): 0
+#bot (a3): 412, #test (5c): 0
 ```
 
 ### malformed
@@ -871,7 +907,7 @@ the line ends in `(clock not set, inactive)`.
 
 ```text
 filter stats path
-A1B2: 412,C3: 0
+A1B2: 412, C3: 0
 ```
 
 Drops per blocked prefix, so you can tell which entry is doing the work.
@@ -883,7 +919,7 @@ filter sender list
 Bob throttle 60s,Bot* block 50%,SpamBot block
 
 filter stats sender
-Bob: 12 (pass 3),Bot*: 40,SpamBot: 5
+Bob: 12 (pass 3), Bot*: 40, SpamBot: 5
 ```
 
 The setting view shows each rule's mode; the stats view shows the drops it
@@ -1067,16 +1103,19 @@ Nothing is dropped while dry-run is on; the counters show what *would* be.
 | `> Filter: command error` | Unrecognised subcommand |
 | `> Filter: error <type> range is 0-11` | Packet type outside `00`–`11` |
 | `> Filter: error <max_hops> range is 0-64` | Hop limit outside `0`–`64` |
+| `> Filter: error <limit> and <soft> range is 0-65535` | Rate limit or soft cutoff out of range |
+| `> Filter: error <secs> must not be negative` | Negative rate window |
 | `> Filter: error hash bytes range is 1-3` | Minimum path hash size outside `1`–`3` |
 | `> Filter: error <hours> range is 0-720` | Advert window outside `0`–`720` |
 | `> Filter: error <minutes> range is 1-10080, or off` | Message age limit out of range or not a number |
 | `> Filter: error path prefix is 2-8 hex digits` | Path prefix empty, odd-length, longer than 4 bytes, or not hex |
 | `> Filter: error <secs> range is 0-65535, <prob> range is 1-100` | Sender/text rule argument out of range or not a number |
 | `> Filter: error <pattern> max 15 chars` / `max 23 chars` | Sender name or text pattern too long |
+| `> Filter: syntax error 'filter malformed <on \| off>'` | Wrong argument |
 | `> Filter: syntax error 'filter dryrun <on \| off>'` | Wrong argument |
 | `> Filter: syntax error 'filter hops <type> <max_hops>'` | Wrong number of arguments |
 | `> Filter: syntax error 'filter rate <type> <limit> <secs>'` | Wrong number of arguments |
-| `> Filter: syntax error 'filter channel [list \| add \| remove] <#name \| Public>'` | Wrong number of arguments |
-| `Failed` | `filter channel add` with the list full, or `remove` with no such channel; `filter path add` with the list full or the prefix already blocked, or `remove` with no such prefix; the same for `filter sender`, `filter text` and `filter watch` (`watch add Public` also fails: it is always watched) |
+| `> Filter: syntax error 'filter channel [list \| add [hash] \| remove] <#name \| Public>'` | Wrong number of arguments |
+| `Failed` | `filter channel add` with the list full or a name over 31 characters, or `remove` with no such channel; `filter path add` with the list full or the prefix already blocked, or `remove` with no such prefix; the same for `filter sender`, `filter text` and `filter watch` (`watch add Public` also fails: it is always watched) |
 
 An unknown `filter stats` topic is not an error: it returns the list of topics.
