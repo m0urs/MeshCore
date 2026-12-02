@@ -1229,8 +1229,14 @@ void MyMesh::saveIdentity(const mesh::LocalIdentity &new_id) {
   store.save("_main", new_id);
 }
 
+// mups: count resend events per next hop (see ResendHopStats.h, CLI "get resend.hops")
+void MyMesh::onResendEvent(const mesh::Packet* pkt, uint8_t event) {
+  _resend_hops.note(pkt, event, millis());
+}
+
 void MyMesh::clearStats() {
   radio_driver.resetStats();
+  _resend_hops.reset();   // mups
   resetStats();
   resetCadStats();   // mups
   ((SimpleMeshTables *)getTables())->resetStats();
@@ -1374,6 +1380,11 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
     _cli.handleCommand(sender_timestamp, command, reply);
     sprintf(reply + strlen(reply), ", blocked %u, forced %u",
             (unsigned)getNumCadBlocked(), (unsigned)getNumCadForced());
+  } else if (strcmp(command, "get resend.hops") == 0) {
+    // mups: resend diagnostics per next hop since the last reboot / "clear stats":
+    //   <next hop hash> started/cancelled/ended, "dest" = final hop to the destination.
+    // Sorted by "ended" (resend sequences that ran to the end without an echo). Details: ResendHopStats.h
+    _resend_hops.format(reply, 150);
   } else if (sender_timestamp == 0 && strcmp(command, "get acl") == 0) {
     Serial.println("ACL:");
     for (int i = 0; i < acl.getNumClients(); i++) {
