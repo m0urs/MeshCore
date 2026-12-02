@@ -568,7 +568,7 @@ set txdelay 1.0
 set direct.txdelay 0.4
 set advert.interval 238
 set flood.advert.interval 167
-set flood.max 15
+set flood.max 12
 set flood.max.unscoped 3
 set flood.max.advert 3
 set multi.acks 1
@@ -577,6 +577,16 @@ set loop.detect moderate
 set agc.reset.interval 0
 set max.resend 3
 set cad on
+```
+
+Paketfilter-Kanalliste wie bei einer Neuinstallation (Filter selbst bleibt aus bzw. im Dry-run):
+
+```
+filter channel add #bot hops 3
+filter channel add #test hops 3
+filter channel add #ping hops 3
+filter channel add #wetter hops 3
+filter channel add #wardriving
 ```
 
 Prüfen: `ver`, `get dutycycle`, `get max.resend` (zeigt auch die Resend-Quote), `get cad` (zeigt auch den Zähler „channel busy“), `get radio.rxps`.

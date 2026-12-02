@@ -918,7 +918,7 @@ MyMesh::MyMesh(mesh::MainBoard &board, mesh::Radio &radio, mesh::MillisecondCloc
   _prefs.direct_tx_delay_factor = 0.4f;
   _prefs.advert_interval = 119;         // 238 minutes (stored as minutes/2)
   _prefs.flood_advert_interval = 167;   // 167 hours
-  _prefs.flood_max = 15;
+  _prefs.flood_max = 12;               // was 15 up to mups18-4
   _prefs.flood_max_unscoped = 3;
   _prefs.flood_max_advert = 3;
   _prefs.multi_acks = 1;
