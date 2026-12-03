@@ -43,8 +43,9 @@ the firmware reports them as `v1.18.0.mups<n>` (test builds: `v1.18.0.dev-<hash>
 
 Since mups18-4 the port follows PR head `9ef20a07` (mups18-1 to mups18-3: `33e17bbd`): resend of direct packets
 (Dispatcher/Mesh/Packet), `max.resend` setting and statistics, non-invasive
-channel check before a resend. **On by default** with `max.resend 3` (the PR
-uses `2`); switch off with `set max.resend 0`.
+channel check before a resend. **On by default** with `max.resend 2`, as in the PR
+(`mups18-1` to `mups18-4`: `3`; existing devices keep their stored value);
+switch off with `set max.resend 0`.
 
 Left out on purpose up to mups18-3, because they conflict with RX power saving
 (since PR head `9ef20a07` the PR itself no longer contains them; they moved to PR #2933):
@@ -54,8 +55,9 @@ Left out on purpose up to mups18-3, because they conflict with RX power saving
 
 **Aligned with PR head `9ef20a07` (new in mups18-4):** the leftovers of the RX-desync watchdog in
 `Dispatcher.cpp/.h` (dead code in mups) are removed, and `get max.resend` on the companion now also
-shows the resend ratio, as in the PR. The port now differs from the PR only by the default
-`max.resend 3` and the RX power saving guard described below.
+shows the resend ratio, as in the PR. Since mups18-5 the default `max.resend` is the PR's `2`
+again; the port differs from the PR only by the RX power saving guard described below and a
+diagnostic hook for `get resend.hops`.
 
 Differences to the mups17 port:
 
@@ -161,7 +163,7 @@ Unchanged from mups17 (`set fwd.scoped.reserve <0-100>`, default `0` = off,
 | Feature | Default | Switch off |
 |---|---|---|
 | RX power saving (PowerSaving-v18; all roles) | on | `set radio.rxps off`; companion additionally `powersaving off` (see below) |
-| Repeated sending of direct packets (PR #2670, all roles) | on, `max.resend 3` | `set max.resend 0` |
+| Repeated sending of direct packets (PR #2670, all roles) | on, `max.resend 2` | `set max.resend 0` |
 
 **Optional features – off by default:**
 
@@ -211,7 +213,7 @@ Full syntax and details: [`docs/cli_commands.md`](docs/cli_commands.md).
 | `get rx.errors` / `get rx.errors snr\|rssi\|len\|last` | Repeater | own | Receive errors by cause (`ok`, `crc` split into `pay`/`hdr`/`unk`, `other`, `err share`), histograms by SNR, RSSI and frame length, and the latest damaged frames; usable remotely. Example: `> ok 2745, crc 377 (pay 372, hdr 5, unk 0), other 0 (last 0), err share 12%`. Counted since boot / `clear stats`. Explanation of every option and how to read the results: [Diagnosing receive errors](#diagnosing-receive-errors-and-channel-access-repeater). |
 | `get outpath [path]` / `set outpath <hop1,hop2,…\|path\|direct\|clear\|flood>` | Repeater (remote admin only) | PowerSaving-v18 (= PR #2586) | Override the direct reply path to the logged-in client; `get/set outpath path` uses the path observed after the client's latest flood login |
 | `filter …` | Repeater | DMC packet filter | see `docs/packet_filter_reference.md` |
-| `get max.resend` / `set max.resend <0-3>` | all roles | PR #2670 | Max. resend attempts for direct packets, `0` = off, default `3`. `get` also shows the resend ratio (repeater; companion since mups18-4). |
+| `get max.resend` / `set max.resend <0-3>` | all roles | PR #2670 | Max. resend attempts for direct packets, `0` = off, default `2`. `get` also shows the resend ratio (repeater; companion since mups18-4). |
 | `set fwd.scoped.reserve <0-100>` / `get fwd.scoped.reserve` / `get fwd.scoped.stats` | Repeater | own (idea: ACETyr) | Airtime reserve for scoped floods |
 
 ### Diagnosing receive errors and channel access (Repeater)

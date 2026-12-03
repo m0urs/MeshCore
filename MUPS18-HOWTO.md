@@ -327,7 +327,7 @@ Gelten nur für **Neuinstallationen bzw. nach Löschen der Einstellungen**. Best
 | Repeater-Werte (af, Delays, Advert, flood.*, multi.acks, path.hash.mode, loop.detect, agc.reset.interval) | `examples/simple_repeater/MyMesh.cpp` | Block `// ---- mups: own defaults …` bis `// ---- end mups defaults ----` im Konstruktor |
 | Duty Cycle Companion / Room Server / Sensor | `examples/companion_radio/MyMesh.cpp`, `examples/simple_room_server/MyMesh.cpp`, `examples/simple_sensor/SensorMesh.cpp` | `_prefs.airtime_factor = 9.0;   // mups: …` |
 | Companion: CAD vor dem Senden (**neu in 18**) | `examples/companion_radio/MyMesh.cpp` | `_prefs.cad_enabled = 1;   // mups: …` |
-| Resend (PR #2670): Anzahl Versuche | `examples/companion_radio/MyMesh.cpp`, `examples/simple_repeater/MyMesh.cpp`, `examples/simple_room_server/MyMesh.cpp`, `examples/simple_sensor/SensorMesh.cpp` | `_prefs.max_resend_attempts = 3;   // mups: …` |
+| Resend (PR #2670): Anzahl Versuche | `examples/companion_radio/MyMesh.cpp`, `examples/simple_repeater/MyMesh.cpp`, `examples/simple_room_server/MyMesh.cpp`, `examples/simple_sensor/SensorMesh.cpp` | `_prefs.max_resend_attempts = 2;` (Wert aus dem PR, Branch `mu/pr-2670-ps18`) |
 | Paketfilter-Voreinstellungen (Repeater) | `examples/simple_repeater/FilterDefaultsMups.h` | Funktion `mupsFilterDefaults()` |
 
 Alles finden:
@@ -456,10 +456,13 @@ Nicht übernehmen: Änderungen am Noise-Floor-Median-Schätzer und RX-Desync-Wat
 
 **Neu in 18:** Der Port ist mit der v1.18.0-Änderung #3573 zusammengeführt. Zusätzlich prüft die Kanalprüfung vor einem
 Resend nicht mehr den RSSI, solange der Empfänger in der Schlafphase des RX-Power-Saving ist (Repeater und Room Server).
-`get/set max.resend` gibt es auch am Companion. Die Voreinstellung ist 3 Versuche (PR #2670 selbst: 2).
+`get/set max.resend` gibt es auch am Companion. Die Voreinstellung ist 2 Versuche, wie in PR #2670 (bis mups18-4: 3).
 
 **Neu in mups18-4:** Der Port folgt jetzt PR-Head `9ef20a07` (PORTED-Eintrag). Der PR selbst enthält
-Median-Schätzer und RX-Desync-Watchdog nicht mehr (jetzt PR #2933). Unterschiede zum PR nur noch: Default 3 und der RXPS-Schutz.
+Median-Schätzer und RX-Desync-Watchdog nicht mehr (jetzt PR #2933). Unterschiede zum PR damals nur noch: Default 3 und der RXPS-Schutz.
+
+**Neu in mups18-5:** Default `max.resend` wieder 2 wie im PR. Unterschiede zum PR nur noch der RXPS-Schutz und der
+Diagnose-Hook für `get resend.hops`.
 
 ### PR #3595 (Branch `mu/pr-3595-ps18`, neu ab mups18-4)
 
@@ -631,7 +634,7 @@ set multi.acks 1
 set path.hash.mode 2
 set loop.detect moderate
 set agc.reset.interval 0
-set max.resend 3
+set max.resend 2
 set cad on
 ```
 
@@ -654,14 +657,14 @@ Radio-Preset: `set radio 869.618,62.5,8,8` (Format siehe `docs/cli_commands.md`)
 **Neu in 18:** Die Befehle `af`, `dutycycle`, `cad`, `max.resend`, `set pin` und die WLAN-Befehle sind **offizieller Code** aus v1.18.0
 und funktionieren sowohl in der Rescue-CLI (serielle Konsole) als auch in der Companion-CLI (aus der App; Protokollbefehl
 `CMD_RUN_CLI_COMMAND`). Zusätzlich kennt der Companion `powersaving on|off` (Standard: an) und die `radio.rxps`-Befehle.
-Voreinstellung Companion: Duty Cycle 10 %, CAD an, `max.resend` 3.
+Voreinstellung Companion: Duty Cycle 10 %, CAD an, `max.resend` 2.
 
 | Befehl | Wirkung |
 |---|---|
 | `get dutycycle` / `set dutycycle 10` | Duty Cycle (EU: 10) |
 | `get af` / `set af <0-9>` | Airtime-Faktor direkt |
 | `get cad` / `set cad on\|off` | Kanalprüfung (Hardware-CAD) vor dem Senden |
-| `get max.resend` / `set max.resend <0-3>` | Resend-Versuche (Standard 3) |
+| `get max.resend` / `set max.resend <0-3>` | Resend-Versuche (Standard 2) |
 | `powersaving` / `powersaving on\|off` | Stromsparen am Companion |
 | `get radio.rxps` | Einstellungen des RX-Duty-Cycle |
 | `set pin <pin>` | BLE-PIN setzen (**`get pin` gibt es nicht mehr**, war eigener Code in mups17) |
