@@ -39,8 +39,7 @@ als **„(aus dem Code, nicht am Gerät getestet)“** dabei.
 | `mu/pr-2670-ps18` | Port von PR #2670 (Repeated Sending) auf PowerSaving-v18 / v1.18.0 | du (bei PR-Updates) |
 | `mu/pr-3595-ps18` | Hand-Port von PR #3595 (nRF52 Uhr/Uptime-Sprung alle 48,5 Tage), Persistenz-Block von PowerSaving bleibt (**neu ab mups18-4**) | du (bei PR-Updates) |
 | `mu/upstream-fixes-ps18` | Fixes aus MeshCore `dev`, vorab übernommen: `d6045b57`, `a751b4c3`, `d27a8bc1`, `e4f89eb9` (sec patch), `909cb38d`, Hand-Port `e296494d` (**neu ab mups18-4**) | du – entfernen, sobald in der Basis |
-| `mu/nf36-ps18` | Rauschboden-Fix IoTThinks PR #36 (`82be93f1` aus `Dev-PS18`), vorab übernommen (**neu ab mups18-4**) | du – entfernen, sobald in PowerSaving-v18 |
-| `mu/dmc-filter-ps18` | Port des Dutch-MeshCore-Paketfilters (Stand `7df3767c`, mups18-1: `ecfb2d41`) samt eigenen Änderungen | du (bei Filter-Updates) |
+| `mu/dmc-filter-ps18` | Port des Dutch-MeshCore-Paketfilters (Stand `d405b797`, mups18-4: `7df3767c`, mups18-1: `ecfb2d41`) samt eigenen Änderungen | du (bei Filter-Updates) |
 | `mu/scoped-reserve-ps18` | Eigene Sendezeit-Reserve für Scoped Floods (`fwd.scoped.reserve`) | du |
 | `mups17`, `mu/*-ps17` | alte Linie (letztes Release `mups17-3`, v1.17.1) – nicht mehr pflegen | – |
 | `ufo6`, `ufo7`, `ufo8` | alte Firmware-Stände | – |
@@ -51,9 +50,9 @@ als **„(aus dem Code, nicht am Gerät getestet)“** dabei.
 iotthings/PowerSaving-v18
   + MAIN_REF = 81dbae59 (v1.18.0)     (MERGE_MAIN=yes)
   + PRs aus PRS=(1349 2834 3260 3536)   (je ein Squash-Commit; #2586 seit mups18-4 gestrichen, outpath kommt aus der Basis)
-  + OWN=(mu/pr-2670-ps18 mu/pr-3595-ps18 mu/upstream-fixes-ps18 mu/nf36-ps18
+  + OWN=(mu/pr-2670-ps18 mu/pr-3595-ps18 mu/upstream-fixes-ps18
          mu/dmc-filter-ps18 mu/scoped-reserve-ps18 mu/mups18-own)
-  PORTED: 2670=9ef20a07…, 3595=1563e72a…   TRACKED: dutch/dmc-dev 7df3767c (Filterdateien)
+  PORTED: 2670=9ef20a07…, 3595=1563e72a…   TRACKED: dutch/dmc-dev d405b797 (Filterdateien)
 ```
 
 ### Remotes
@@ -78,16 +77,15 @@ Anzeigen: `git remote -v` und `git config --get-regexp 'remote\..*\.fetch'`
 | Was | Wo |
 |---|---|
 | Repo | `~/meshcore/MeshCore` |
-| Neubau von `mups18` | `~/meshcore/build-mups18.sh` (Sicherung: `build-mups18.sh.bak`) |
+| Neubau von `mups18` | `~/meshcore/build-mups18.sh` (vor Änderungen eine Sicherung `build-mups18.sh.bak*` anlegen) |
 | Firmware kompilieren | `~/meshcore/mc-build.sh` |
 | Python-venv (PlatformIO) | `~/meshcore/bin/activate` (lädt `mc-build.sh` selbst) |
 | Fertige Firmware (lokal) | `~/meshcore/Firmware-MU/<Modell>/` (mups-Builds **und** Originale; im obersten Verzeichnis die nRF52-Hilfsdateien des lokalen Flashers) |
 | Fertige Firmware (Windows/iCloud) | `/mnt/c/Users/micha/iCloudDrive/Meshcore/Firmware-MU/<Modell>/` |
-| Lokaler Web-Flasher | `~/meshcore-local-flasher` (erzeugt von `~/setup-local-flasher.sh`, Quelle: GitHub `m0urs/meshcore-local-flasher`), siehe [Abschnitt 15](#15-lokaler-web-flasher) |
-| Downloads (Patches von Claude) | `/mnt/c/Users/micha/Downloads` |
+| Lokaler Web-Flasher | `~/meshcore-local-flasher` (erzeugt von `setup_local_flasher.py` aus `~/git/meshcore-local-flasher`, Clone von GitHub `m0urs/meshcore-local-flasher`), siehe [Abschnitt 15](#15-lokaler-web-flasher) |
 | Lokale WLAN-Overrides (nicht im Git) | `~/meshcore/MeshCore/platformio.local.ini` |
 
-> Die beiden Skripte liegen **außerhalb** des Repos und sind nirgends sonst gesichert – Kopie aufbewahren.
+> Die vier Skripte `build-mups18.sh`, `mc-build.sh`, `sync-firmware.sh` und `rr-cache-sync.sh` (alle in `~/meshcore`) liegen **außerhalb** des Repos und sind nirgends sonst gesichert – Kopie aufbewahren.
 > Sie sind als Kommentare im Skript selbst dokumentiert (Rezept-Block oben: `BASE`, `TARGET`, `MAIN_REF`, `PRS`, `PORTED`, `TRACKED`, `OWN`).
 
 ---
@@ -186,22 +184,22 @@ Ablauf, wie er für `mups18-1` gelaufen ist (Entwurf prüfen, dann veröffentlic
 
 ```bash
 cd ~/meshcore/Firmware-MU
-ls */*-v1.18.0.mupsN* | wc -l              # erwartet: 2 Dateien je Modell in MODELS (mc-build.sh); mups18-3/-4: 54
+ls */*-v1.18.0.mupsN* | wc -l              # erwartet: 2 Dateien je Modell in MODELS (mc-build.sh); ab mups18-5-rc1: 58
 gh release create mups18-N --repo m0urs/MeshCore \
   --title "mups18-N (v1.18.0.mupsN)" \
-  --notes-file /mnt/c/TEMP/CLAUDE/release-mups18-N.md \
+  --notes-file ~/meshcore/claude/release-mups18-N.md \
   --draft \
   */*-v1.18.0.mupsN*
 ```
 
 - **Die Dateien:** je ESP32-Modell `*.bin` + `*-merged.bin`, je nRF52-Modell `*.zip` + `*.uf2`, also 2 je Modell.
-  Maßgeblich ist die Liste `MODELS` in `mc-build.sh` (mups18-1: 8 Modelle / 16 Dateien, mups18-3 und mups18-4: 27 Modelle / 54 Dateien).
+  Maßgeblich ist die Liste `MODELS` in `mc-build.sh` (mups18-1: 8 Modelle / 16 Dateien, mups18-3 und mups18-4: 27 Modelle / 54 Dateien, ab mups18-5-rc1: 29 Modelle / 58 Dateien).
 - `--draft` legt zunächst nur einen **Entwurf** an. Im Web (`https://github.com/m0urs/MeshCore/releases`)
   Entwurf und Dateien ansehen, dann „Publish release“.
 - **Nicht** „Set as a pre-release“ / `--prerelease` verwenden: Ein Pre-Release zählt nicht als „Latest“, und dann
   zeigt `https://github.com/m0urs/MeshCore/releases/latest` (Link auf der Webseite) nicht auf die neue Version.
 - Beschreibung aus `MUPS18.md` (What is included, Changed defaults) zusammenstellen; Vorlage:
-  `release-mups18-1.md`. Link auf die Doku immer auf den **Tag**: `https://github.com/m0urs/MeshCore/blob/mups18-N/MUPS18.md`.
+  `~/meshcore/claude/release-mups18-5-rc1.md` (ohne die Pre-Release-Teile). Link auf die Doku immer auf den **Tag**: `https://github.com/m0urs/MeshCore/blob/mups18-N/MUPS18.md`.
 - **Nicht anhängen:** WLAN-Firmware, die mit echten Zugangsdaten aus `platformio.local.ini` gebaut wurde.
 
 ### Entwurf per Kommandozeile veröffentlichen (statt im Web)
@@ -284,7 +282,7 @@ strings Heltec_v3_companion_radio_wifi/Heltec_v3_companion_radio_wifi-v1.18.0.mu
 # 4. Entwurf mit allen Dateien anlegen (gibt eine Adresse .../releases/tag/untagged-<hex> aus)
 gh release create mups18-5-rc1 --repo m0urs/MeshCore --verify-tag --draft --prerelease \
   --title "mups18-5-rc1 – MeshCore v1.18.0.mups5-rc1 (pre-release)" \
-  --notes-file /mnt/c/TEMP/CLAUDE/release-mups18-5-rc1.md \
+  --notes-file ~/meshcore/claude/release-mups18-5-rc1.md \
   */*-v1.18.0.mups5-rc1.bin */*-v1.18.0.mups5-rc1-merged.bin */*-v1.18.0.mups5-rc1.zip */*-v1.18.0.mups5-rc1.uf2
 
 # 5. Entwurf über die ausgegebene untagged-Adresse finden und prüfen (ID, assets=58)
@@ -394,14 +392,6 @@ git revert <commit>                 # sauberer Gegen-Commit
 git push origin mu/mups18-own
 ```
 
-Patch-Datei (von Claude) einspielen:
-
-```bash
-git switch mu/mups18-own
-git am /mnt/c/Users/micha/Downloads/<datei>.patch.txt
-git push origin mu/mups18-own
-```
-
 ---
 
 ## 7. PR hinzufügen oder entfernen
@@ -477,14 +467,13 @@ Hand-Port, weil `ArduinoHelpers.h` in PowerSaving-v18 einen eigenen NRF52-Block 
 IoTThinks `a9845842`), der bleiben muss. PORTED-Eintrag `3595=1563e72a…` → Meldung bei neuen Commits im PR,
 dann wie bei #2670 von Hand nachziehen. Ist der PR in der Basis angekommen: Branch aus `OWN` und PORTED-Eintrag löschen.
 
-### Vorab übernommene Fixes (`mu/upstream-fixes-ps18`, `mu/nf36-ps18`, neu ab mups18-4)
+### Vorab übernommene Fixes (`mu/upstream-fixes-ps18`, neu ab mups18-4)
 
 - `mu/upstream-fixes-ps18`: Commits aus MeshCore `dev` (Liste in der Branch-Tabelle). Der Merge kollidiert mit PR #2834
   (Login-Zähler) in `simple_repeater/MyMesh.cpp`, `simple_room_server/MyMesh.cpp`, `simple_sensor/SensorMesh.cpp`,
   `ClientACL.h`; Lösung: Login nutzt `last_login_timestamp` (#2834) plus NULL-Prüfung (#3950), `last_activity` nach dem
   Block (sec patch), `ClientInfo` hat beide Felder `last_login_timestamp` und `last_req_timestamp`. rerere kennt die Lösung.
-- `mu/nf36-ps18`: nur `RadioLibWrappers.cpp`.
-- **Entfernen**, sobald der Inhalt in der Basis ist (neue offizielle Version bzw. PowerSaving-v18 mit #36): Branch aus `OWN`
+- **Entfernen**, sobald der Inhalt in der Basis ist (neue offizielle Version bzw. neue PowerSaving-Basis): Branch aus `OWN`
   in `build-mups18.sh` löschen, neu bauen, `MUPS18.md` anpassen. Ebenso die Cherry-Picks auf `mu/mups18-own`
   (`35379365` CLI-Puffer #3807, `483b310a` CC310), wenn eine neue Basis sie enthält.
 - Prüfen, ob schon enthalten: `git merge-base --is-ancestor <commit> iotthings/PowerSaving-v18 && echo drin`
@@ -495,8 +484,10 @@ dann wie bei #2670 von Hand nachziehen. Ist der PR in der Basis angekommen: Bran
 Meldung: `dutch/dmc-dev: übernommene Dateien geändert: …`
 
 Der Filter ist **nicht** eine reine Kopie: Eigene Änderungen (`mups`-Kommentare) stecken in `Filter.h`/`Filter.cpp`
-(Kanal-Sperre per Schlüssel/MAC statt nur per Hash-Byte, Prüfung auf fehlerhafte Pakete nur bei Länge > 0,
-`applyPrefs()` setzt Limiter und Advert-Fenster), dazu die eigenen Dateien `ChannelMAC.h` und `FilterDefaultsMups.h`.
+(Hop-Limit je Kanal `filter channel add … hops <N>`, Pfadmodus `filter path mode any|last`, Gruppendaten (GRP_DATA)
+laufen über die Kanalliste, Kanal-Defaults bei Neuinstallation und `filter reset`, `applyPrefs()` setzt Limiter und
+Advert-Fenster), dazu die eigenen Dateien `FilterMupsExt.h` (eigene Einstellungen in `/filter_mups`) und `FilterDefaultsMups.h`.
+Die Kanalprüfung per Schlüssel kommt seit `d405b797` von Dutch (`channelKeyMatch`); das frühere eigene `ChannelMAC.h` ist entfernt.
 Ein einfaches `git checkout dutch/dmc-dev -- <Dateien>` würde diese Änderungen überschreiben. Deshalb so:
 
 ```bash
@@ -581,7 +572,8 @@ Falsche Lösung gemerkt? (während der Konflikt ansteht)
 git rerere forget <datei>
 ```
 
-Bekannte, von `rerere` gemerkte Konflikte in `mups18` (Stand mups18-4): PR #1349 (`ArduinoHelpers.h`: beide Blöcke behalten),
+Bekannte, von `rerere` gemerkte Konflikte in `mups18` (Stand mups18-5-rc1): PR #1349 (`ArduinoHelpers.h`: beide Blöcke behalten;
+`CommonCLI.cpp`, clock sync/time: PR-Seite ohne `CommonGpsPrefs::onClockSetManually(*_sensors)`, das es in PowerSaving-v18 nicht gibt),
 PR #3260 (`simple_repeater/MyMesh.cpp`, wieder da, seit `outpath` aus der Basis kommt), der Branch `mu/pr-2670-ps18`
 (`companion_radio/MyMesh.cpp`) und der Branch `mu/upstream-fixes-ps18` (4 Dateien, siehe [Abschnitt 8](#8-portierte-teile-aktualisieren)).
 Der frühere Konflikt von PR #2586 entfällt (PR gestrichen).
@@ -769,7 +761,6 @@ git tag -d <fremder-tag>                              # z. B. versehentlich geho
 | `strings` nicht gefunden | `sudo apt install binutils`; Alternative: `grep -a` |
 | Veröffentlichtes Release zeigt Tag `untagged-<hex>` | beim Publish per API fehlte `tag_name` → Release umhängen, Platzhalter-Tag löschen ([4](#4-github-release)) |
 | `gh release view --json isLatest` → unknown field | Feld gibt es nicht; `publishedAt` und `gh api repos/m0urs/MeshCore/releases/latest --jq .tag_name` nutzen |
-| Heruntergeladene `.sh` lässt sich nicht öffnen | als `.txt` herunterladen, mit `mv … .sh` umbenennen, `chmod +x` |
 | Neue Defaults wirken nicht | Gerät hat gespeicherte Einstellungen → per CLI setzen oder Einstellungen löschen |
 | Git meldet Fehler im commit-graph | `git -c core.commitGraph=false <befehl>` (beschädigter Eintrag in einer Kopie des Repos) |
 
@@ -778,17 +769,23 @@ git tag -d <fremder-tag>                              # z. B. versehentlich geho
 ## 15. Lokaler Web-Flasher
 
 Der Web-Flasher (flasher.meshcore.io) und das Repeater-Setup laufen lokal unter `http://localhost:8080` und bieten die
-mups-Builds, die Originale und sonstige Firmware aus `~/meshcore/Firmware-MU` an. Das Script `~/setup-local-flasher.sh`
-(Quelle: GitHub `m0urs/meshcore-local-flasher`) richtet das ein.
+mups-Builds, die Originale und sonstige Firmware aus `~/meshcore/Firmware-MU` an. Das Python-Script
+`setup_local_flasher.py` aus `~/git/meshcore-local-flasher` (Clone von GitHub `m0urs/meshcore-local-flasher`) richtet das ein.
 
-Nach jedem Build oder nach neuen Originalen (immer aus `~` starten):
+Nach jedem Build oder nach neuen Originalen: `mc-build.sh` Menü 7 („Lokalen Flasher aktualisieren“). Es erzeugt die
+Geräteliste des WSL-Flashers und der Windows-Instanz neu. Von Hand (immer aus `~` starten, weil der Flasher-Ordner
+`meshcore-local-flasher` relativ zum aktuellen Verzeichnis ist):
 
 ```bash
 cd ~
-bash ~/setup-local-flasher.sh --refresh --fw-dir ~/meshcore/Firmware-MU
+python3 ~/git/meshcore-local-flasher/setup_local_flasher.py --refresh --fw-dir ~/meshcore/Firmware-MU --no-serve
 ```
 
-Danach die Seite im Browser neu laden. Im Dropdown erscheinen mups-Releases als `MUPS v1.18.0.mupsN`, Testbuilds als
-`MUPS-dev v1.18.0.dev-<hash>`, offizielle Firmware als `Original v1.18.0-<hash>`. Die Ordnerstruktur in `Firmware-MU`
-ist egal, nur die Dateinamen zählen; die nRF52-Hilfsdateien (Erase, Bootloader) müssen im obersten Verzeichnis liegen.
-Start ohne Script, Umzug auf eine andere Maschine und alle Details: `local-flasher-howto.md` (Projekt-Doku).
+Fehlende Originale holen (ebenfalls aus `~`): `python3 ~/git/meshcore-local-flasher/download_firmware.py --add <Text>`
+(`<Text>` = Teil des Gerätenamens).
+
+Danach die Seite im Browser neu laden. Im Dropdown erscheinen mups-Releases als `MUPS v1.18.0.mupsN`, Pre-Releases als
+`MUPS-rc v1.18.0.mupsN-rcM`, Testbuilds als `MUPS-dev v1.18.0.dev-<hash>`, offizielle Firmware als `Original v1.18.0-<hash>`.
+Die Ordnerstruktur in `Firmware-MU` ist egal, nur die Dateinamen zählen; die nRF52-Hilfsdateien (Erase, Bootloader)
+müssen im obersten Verzeichnis liegen. Alle Details (Optionen, Offline-Betrieb, Umzug auf eine andere Maschine,
+Originale automatisch laden): `README.md` im Repo `m0urs/meshcore-local-flasher` (lokal `~/git/meshcore-local-flasher`).
