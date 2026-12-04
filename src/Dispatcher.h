@@ -220,7 +220,11 @@ class Dispatcher {
 
   unsigned long outbound_expiry, outbound_start, total_air_time, rx_air_time;
   unsigned long next_tx_time;
-  unsigned long cad_busy_start;
+  // How long the packet at the head of the outbound queue has found the channel busy so far
+  // (0 = not waiting), and which packet that count belongs to. See checkSend(). The count is
+  // kept in the width of millis(), so that it survives the wrap of the clock.
+  uint32_t cad_busy_start;
+  Packet* cad_busy_pkt;
   unsigned long radio_nonrx_start;
   unsigned long next_floor_calib_time, next_agc_reset_time;
   bool  prev_isrecv_mode;
@@ -243,6 +247,7 @@ class Dispatcher {
 
   void processRecvPacket(Packet* pkt);
   void updateTxBudget();
+  void clearCadBusy() { cad_busy_start = 0; cad_busy_pkt = NULL; }
 
 protected:
   PacketManager* _mgr;
@@ -256,7 +261,7 @@ protected:
     outbound = NULL;
     total_air_time = rx_air_time = 0;
     next_tx_time = ms.getMillis();
-    cad_busy_start = 0;
+    clearCadBusy();
     next_floor_calib_time = next_agc_reset_time = 0;
     _err_flags = 0;
     radio_nonrx_start = 0;
@@ -312,6 +317,8 @@ public:
   void loop();
 
   Packet* obtainNewPacket();
+  // Returns a packet to the pool. A queued packet must leave the queue through here, not through
+  // the manager: this also ends its count at the busy channel (see clearCadBusy()).
   void releasePacket(Packet* packet);
   void sendPacket(Packet* packet, uint8_t priority, uint32_t delay_millis=0);
   /**

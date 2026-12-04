@@ -64,7 +64,7 @@ DispatcherAction Mesh::onRecvPacket(Packet* pkt) {
                 onResendEvent(removed, RESEND_EV_CANCEL);   // mups: diagnostics
                 MESH_DEBUG_PRINTLN("%s Mesh::onRecvPacket(): downstream forwarded queued TRACE resend, canceling",
                                    getLogDateTime());
-                _mgr->free(removed);
+                releasePacket(removed);
               }
               break;
             }
@@ -147,7 +147,7 @@ DispatcherAction Mesh::onRecvPacket(Packet* pkt) {
               Packet *removed = _mgr->removeOutboundByIdx(i);
               if (removed) {
                 onResendEvent(removed, RESEND_EV_CANCEL);   // mups: diagnostics
-                _mgr->free(removed);
+                releasePacket(removed);
               }
               return ACTION_RELEASE; // don't process further: confirmed successful forwarding
             }
@@ -484,7 +484,7 @@ void Mesh::cancelPendingFinalHopResend() {
       Packet* removed = _mgr->removeOutboundByIdx(i);
       if (removed) {
         onResendEvent(removed, RESEND_EV_CANCEL);   // mups: diagnostics
-        _mgr->free(removed);
+        releasePacket(removed);
       }
       return;
     }
