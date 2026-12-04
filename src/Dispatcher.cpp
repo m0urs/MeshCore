@@ -26,6 +26,7 @@ void Dispatcher::begin() {
   n_resent_direct = 0;
   _err_flags = 0;
   radio_nonrx_start = _ms->getMillis();
+  memset(_resend_feedback, 0, sizeof(_resend_feedback));
 
   duty_cycle_window_ms = getDutyCycleWindowMs();
   float duty_cycle = 1.0f / (1.0f + getAirtimeBudgetFactor());
@@ -116,7 +117,10 @@ void Dispatcher::loop() {
         n_sent_flood++;
       } else {
         n_sent_direct++;
-        if (outbound->sending_attempts > 0) n_resent_direct++;  // resend TX (subset of n_sent_direct)
+        if (outbound->sending_attempts > 0) {
+          n_resent_direct++;  // resend TX (subset of n_sent_direct)
+          noteResendTransmitted(outbound);   // per-next-hop echo feedback
+        }
       }
       // allow for possible retransmission for reliability
       if (!resendPacket(outbound)) {
@@ -297,25 +301,45 @@ void Dispatcher::checkSend() {
   
   if (!millisHasNowPassed(next_tx_time)) return;
 
+  // One clock reading for the whole decision: the packet the channel check is chosen for must be
+  // the packet that is then taken off the queue. With two readings, a higher-priority packet that
+  // became due in between could be sent through the other packet's channel check.
+  const uint32_t now = _ms->getMillis();
+
   // Pick the channel-busy check by packet kind. Resends (direct, already attempted)
   // use a NON-invasive gate via isResendChannelActive() so the radio stays in RX and
   // can still overhear the downstream forward → resend cancellation. First sends keep
   // the CAD-based carrier sense (collision avoidance worth the momentary deafness).
-  Packet* pending = _mgr->peekNextOutbound(_ms->getMillis());
+  Packet* pending = _mgr->peekNextOutbound(now);
   bool resend_lbt = pending && pending->isRouteDirect() && pending->sending_attempts > 0;
   bool channel_busy = resend_lbt ? isResendChannelActive() : _radio->isReceiving();
 
   if (channel_busy) {
     if (cad_busy_start == 0) {
-      cad_busy_start = _ms->getMillis();   // record when CAD busy state started
+      cad_busy_start = now;   // record when CAD busy state started
     }
 
-    if (_ms->getMillis() - cad_busy_start > getCADFailMaxDuration()) {
-      _err_flags |= ERR_EVENT_CAD_TIMEOUT;
+    if (now - cad_busy_start > getCADFailMaxDuration()) {
+      if (resend_lbt) {
+        // A redundant resend is never forced onto a busy channel. After the resend gate has reported
+        // the channel busy for the maximum duration, the packet gets the check of a first send: if
+        // that is clear it is sent, otherwise the resend is dropped. The first send went out, and
+        // the application layer can still retry the message.
+        if (_radio->isReceiving()) {
+          Packet* drop = _mgr->getNextOutbound(now);   // same 'now' as the peek above: this is 'pending'
+          MESH_DEBUG_PRINTLN("%s Dispatcher::checkSend(): channel still busy, dropping queued resend",
+                             getLogDateTime());
+          if (drop) releasePacket(drop);
+          cad_busy_start = 0;  // reset busy state
+          return;
+        }
+      } else {
+        _err_flags |= ERR_EVENT_CAD_TIMEOUT;
 
-      MESH_DEBUG_PRINTLN("%s Dispatcher::checkSend(): CAD busy max duration reached!", getLogDateTime());
-      // channel activity has gone on too long... (Radio might be in a bad state)
-      // force the pending transmit below...
+        MESH_DEBUG_PRINTLN("%s Dispatcher::checkSend(): CAD busy max duration reached!", getLogDateTime());
+        // channel activity has gone on too long... (Radio might be in a bad state)
+        // force the pending transmit below...
+      }
     } else {
       if (resend_lbt) {
         // Deterministic per-hop busy-recheck bucket for DIRECT resends (Problem 1: when an
@@ -338,7 +362,7 @@ void Dispatcher::checkSend() {
   }
   cad_busy_start = 0;  // reset busy state
 
-  outbound = _mgr->getNextOutbound(_ms->getMillis());
+  outbound = _mgr->getNextOutbound(now);
   if (outbound) {
     int len = 0;
     uint8_t raw[MAX_TRANS_UNIT];
@@ -445,7 +469,9 @@ bool Dispatcher::resendPacket(mesh::Packet *packet) {
   // final_hop_ack_resend) is the exception: there is no downstream forward to overhear, but
   // the destination ACKs receipt. Allow exactly one resend there (sending_attempts == 0),
   // cancellable by the returning ACK (see Mesh::cancelPendingFinalHopResend).
-  if (packet->isRouteDirect() && packet->sending_attempts < getMaxResendAttempts() &&
+  // The limit is the configured one, or just one resend for a next hop that has not echoed for a
+  // while (see RESEND_FEEDBACK_*).
+  if (packet->isRouteDirect() && packet->sending_attempts < resendAttemptsAllowed(packet) &&
       (packet->getPathHashCount() > 0 ||
        (packet->final_hop_ack_resend && packet->sending_attempts == 0))) {
     packet->sending_attempts++;
@@ -471,21 +497,96 @@ bool Dispatcher::resendPacket(mesh::Packet *packet) {
   return false;
 }
 
-// W = C0 + K*airtime + margin + (attempt-1)*jitter, capped at an AIRTIME-PROPORTIONAL ceiling
-// (CAP_BASE + CAP_AIRTIME_X*airtime). C0 = RESEND_DEFERRAL_FIXED_MS (static); the K*airtime term
-// carries SF-dependence. The ceiling grows with airtime (CAP_AIRTIME_X >= K) so it never clips the
-// formula's K*airtime term for long packets / high SF — the earlier flat 1500 ms ceiling under-covered
-// SF10 long messages (downstream forward alone is ~2-3 s), so the resend fired before the forward
-// could cancel it and every long message picked up a redundant, colliding resend.
-uint32_t Dispatcher::resendWindowFor(uint16_t airtime_ms, uint8_t sending_attempts) const {
-  uint32_t w = (uint32_t)RESEND_DEFERRAL_FIXED_MS
-             + (uint32_t)airtime_ms * RESEND_DEFERRAL_AIRTIME_X
-             + RESEND_DEFERRAL_MARGIN_MS
-             + (uint32_t)(sending_attempts - 1) * RESEND_BACKOFF_JITTER_MS;
-  uint32_t cap = (uint32_t)RESEND_DEFERRAL_CAP_BASE_MS
-               + (uint32_t)airtime_ms * RESEND_DEFERRAL_CAP_AIRTIME_X;
-  if (w > cap) w = cap;
-  return w;
+// The next hop of a direct-routed packet, as a prefix of its public key. Returns false if there is
+// none (zero-hop, final hop). path[] holds the remaining relay hashes, except for TRACE: there it
+// holds the collected SNRs (one per hop passed) and the route is in the payload.
+bool Dispatcher::nextHopKey(const Packet* packet, const uint8_t*& key, uint8_t& key_len) {
+  key = NULL;
+  key_len = 0;
+  if (!packet->isRouteDirect()) return false;
+
+  if (packet->getPayloadType() == PAYLOAD_TYPE_TRACE) {
+    if (packet->payload_len < 9) return false;
+    const uint8_t sz = (packet->payload[8] & 0x03);    // bytes per route entry: 1 << sz
+    const uint32_t ofs = 9 + ((uint32_t)(packet->path_len & 0x3F) << sz);   // entry of the hop after us
+    if (ofs + (1u << sz) > packet->payload_len) return false;      // last leg of the route
+    key = &packet->payload[ofs];
+    key_len = (uint8_t)(1u << sz);
+    return key_len <= sizeof(ResendFeedback::key);
+  }
+
+  const uint8_t size = packet->getPathHashSize();
+  if (packet->getPathHashCount() == 0 || size > sizeof(ResendFeedback::key)) return false;
+  key = packet->path;
+  key_len = size;
+  return true;
+}
+
+Dispatcher::ResendFeedback* Dispatcher::findResendFeedback(const uint8_t* key, uint8_t key_len) {
+  for (int i = 0; i < RESEND_FEEDBACK_ENTRIES; i++) {
+    ResendFeedback& e = _resend_feedback[i];
+    if (e.key_len == key_len && memcmp(e.key, key, key_len) == 0) return &e;
+  }
+  return NULL;
+}
+
+void Dispatcher::noteResendTransmitted(const Packet* packet) {
+  // One event per packet: the SECOND resend. A first resend that nobody cancelled only means that
+  // the first send was lost, which happens on any lossy link. The second one goes out only when the
+  // first resend brought no overheard forward either.
+  if (packet->sending_attempts != 2) return;
+
+  const uint8_t* key;
+  uint8_t key_len;
+  if (!nextHopKey(packet, key, key_len)) return;
+
+  ResendFeedback* e = findResendFeedback(key, key_len);
+  if (!e) {
+    // New entry. If the table is full, reuse the one closest to healthy (fewest misses): a hop
+    // that comes back later simply starts over with the full number of resends.
+    e = &_resend_feedback[0];
+    for (int i = 0; i < RESEND_FEEDBACK_ENTRIES; i++) {
+      ResendFeedback& cand = _resend_feedback[i];
+      if (cand.key_len == 0) { e = &cand; break; }   // unused entry
+      if (cand.misses < e->misses) e = &cand;
+    }
+    memset(e->key, 0, sizeof(e->key));
+    memcpy(e->key, key, key_len);
+    e->key_len = key_len;
+    e->misses = 0;
+  }
+  if (e->misses < RESEND_FEEDBACK_MAX_MISSES) {
+    e->misses++;
+    if (e->misses == RESEND_FEEDBACK_MAX_MISSES) {
+      MESH_DEBUG_PRINTLN("Dispatcher: no forward of the next hop overheard for %d packets in a row, "
+                         "sending one resend only", (int)e->misses);
+    }
+  }
+}
+
+void Dispatcher::noteResendEcho(const Packet* queued) {
+  // A downstream forward of a packet addressed to this next hop was overheard: the hop echoes.
+  const uint8_t* key;
+  uint8_t key_len;
+  if (!nextHopKey(queued, key, key_len)) return;
+  ResendFeedback* e = findResendFeedback(key, key_len);
+  if (e) e->misses = 0;
+}
+
+uint8_t Dispatcher::resendAttemptsAllowed(const Packet* packet) const {
+  const uint8_t max_attempts = getMaxResendAttempts();
+  const uint8_t* key;
+  uint8_t key_len;
+  if (max_attempts <= 1 || !nextHopKey(packet, key, key_len)) return max_attempts;
+
+  for (int i = 0; i < RESEND_FEEDBACK_ENTRIES; i++) {
+    const ResendFeedback& e = _resend_feedback[i];
+    if (e.misses >= RESEND_FEEDBACK_MAX_MISSES && e.key_len == key_len &&
+        memcmp(e.key, key, key_len) == 0) {
+      return 1;   // this hop has not echoed for a while: keep a single extra copy
+    }
+  }
+  return max_attempts;
 }
 
 }

@@ -51,6 +51,7 @@ public:
   int8_t _snr;
   uint8_t hash[MAX_HASH_SIZE];
   mutable char hash_hex[MAX_HASH_SIZE * 2 + 1];
+  mutable uint8_t hash_path_len;   // path_len the cached hash was computed for (an input for TRACE)
   uint8_t sending_attempts;
   bool no_retry;              // runtime-only: never queue a resend for this packet (last-hop TRACE)
   bool final_hop_ack_resend;  // runtime-only: set when this node forwards the final relay hop
@@ -58,7 +59,9 @@ public:
                               // one ACK-cancellable resend from resendPacket(); not wire-serialized.
 
   /**
-   * \brief calculate the hash of payload + type
+   * \brief calculate the hash of payload + type (and path_len for TRACE) and cache it.
+   *        The cache is only reused while these inputs are unchanged, and is
+   *        cleared when the packet is returned to the pool.
    * \return  hash pointer
    */
   uint8_t *calculatePacketHash() const;
@@ -69,6 +72,10 @@ public:
    *        For TRACE packets the payload and SNR path prefix are compared,
    *        because TRACE changes path_len (and thus its hash) at every hop.
    *        For all other types the cached packet hash is compared.
+   *        In both cases the received packet must also be further down the path
+   *        than the outbound one (fewer remaining path hashes / longer SNR list):
+   *        a copy from upstream is the same message, but does not prove that our
+   *        own hop was received.
    */
   bool isRetryMatch(const Packet* outbound) const;
 
