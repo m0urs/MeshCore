@@ -19,6 +19,15 @@
 //    message via a different neighbour is still taken in and forwarded.
 //    Mode "any" (default) keeps the Dutch behaviour unchanged.
 //
+// 3. Channel given by its hash byte ("filter channel add hash 0xNN")
+//    For a channel whose name and key are unknown, e.g. a private one that only
+//    shows up as its hash byte. The entry is stored in the Dutch channel list
+//    under the name "0xnn"; Filter::getChannelHash() takes the hash byte from
+//    such a name instead of deriving it, so /filter_prefs keeps its format and
+//    the hop limit works as for any other slot. Only valid together with "hash"
+//    (there is no key to match). Firmware without this extension reads the entry
+//    as an ordinary channel name and matches a different hash byte.
+//
 // Storage
 //    The settings live in their own file /filter_mups, never in /filter_prefs.
 //    /filter_prefs is a raw struct that Dutch-MeshCore extends by appending
@@ -115,6 +124,31 @@ public:
       if (memcmp(last, p.bytes, p.len) == 0) return s;
     }
     return -1;
+  }
+
+  // A channel name starting with "0x" is meant as a hash byte, valid or not.
+  static bool isHashName(const char* s) {
+    return s != nullptr && s[0] == '0' && (s[1] == 'x' || s[1] == 'X');
+  }
+
+  // Parses exactly "0xNN". 'canonical' (5 bytes, optional) receives the lower-case
+  // spelling used as the stored name, so "0xE6" and "0xe6" are the same entry.
+  static bool parseHashName(const char* s, uint8_t* hash, char* canonical = nullptr) {
+    if (!isHashName(s) || strlen(s) != 4) return false;
+    int v = 0;
+    char low[5] = "0x";
+    for (int i = 2; i < 4; i++) {
+      char c = s[i];
+      if (c >= 'A' && c <= 'F') c = (char)(c - 'A' + 'a');
+      if (c >= '0' && c <= '9') v = v * 16 + (c - '0');
+      else if (c >= 'a' && c <= 'f') v = v * 16 + (c - 'a' + 10);
+      else return false;
+      low[i] = c;
+    }
+    low[4] = '\0';
+    if (hash != nullptr) *hash = (uint8_t)v;
+    if (canonical != nullptr) memcpy(canonical, low, sizeof(low));
+    return true;
   }
 
   // Parses "<N>" for "hops <N>": 1-64. Returns false for anything else.

@@ -579,6 +579,30 @@ filter channel add hash #test
 Adding a channel that is already on the list switches it between the two
 modes. Entries saved by older firmware load as key entries.
 
+## Block a hash byte directly (mups)
+
+A private channel often shows up only as its hash byte, with neither name nor
+key known. That byte can be given instead of a name, together with `hash`:
+
+```text
+filter channel add hash 0xe6
+> Filter: channel 0xe6 added (hash only)
+filter channel list
+0xe6 (E6 hash)
+```
+
+* Every channel with this hash byte is dropped, including unrelated ones.
+* A hop limit works as usual: `filter channel add hash 0xe6 hops 3`.
+* `filter channel remove 0xe6` removes the entry; upper and lower case are the same.
+* `hash` is required. `0x11` is refused because it is the hash byte of Public;
+  use `filter channel add Public` for that channel.
+* Names starting with `0x` are reserved for this; they cannot be watched.
+* Before going back to firmware without this feature, remove such entries: it
+  would read `0xe6` as a channel name and block a different hash byte (or, if it
+  has no `hash` mode, practically nothing).
+
+## Remove a channel
+
 Remove a blocked channel:
 
 ```text

@@ -278,7 +278,7 @@ void Filter::handleCommand(FILESYSTEM* fs, char* command, char* reply) {
     } else if (strcmp(parts[1], "rate") == 0) {
       formatResponse(reply, ResponseType::RATE);
     } else if (strcmp(parts[1], "channel") == 0) {
-      strcpy(reply, "> filter channel [list | add [hash] <#name> [hops <N>] | remove <#name>]");   // mups: hops
+      strcpy(reply, "> filter channel [list | add [hash] <#name|0xNN> [hops <N>] | remove <#name|0xNN>]");   // mups
     } else if (strcmp(parts[1], "hash") == 0) {
       sprintf(reply, "> Filter: minimal %d bytes path hash size", _prefs.minimal_hash_bytes);
     } else if (strcmp(parts[1], "malformed") == 0) {
@@ -402,20 +402,36 @@ void Filter::handleCommand(FILESYSTEM* fs, char* command, char* reply) {
         bool updated = false;
         bool syntax_ok = (n == k + 1) ||
                          (n == k + 3 && strcmp(parts[k + 1], "hops") == 0 && FilterMupsExt::parseHops(parts[k + 2], &hops));
+        // mups: "0xNN" instead of a name = hash byte of a channel with unknown key
+        const char* name = syntax_ok ? parts[k] : "";
+        char hash_name[5];
+        uint8_t hash_byte = 0;
+        bool is_hash_name = FilterMupsExt::isHashName(name);
+        bool hash_name_ok = is_hash_name && FilterMupsExt::parseHashName(name, &hash_byte, hash_name);
+        if (hash_name_ok) name = hash_name;
         if (!syntax_ok) {
           strcpy(reply, "> Filter: syntax error 'filter channel add [hash] <#name> [hops <1-64>]'");
-        } else if (addChannelMups(parts[k], hash_only, hops, &updated) >= 0) {
+        } else if (is_hash_name && !hash_name_ok) {
+          strcpy(reply, "> Filter: error hash byte must be 0x00-0xff");
+        } else if (is_hash_name && !hash_only) {
+          strcpy(reply, "> Filter: error use 'filter channel add hash 0xNN'");
+        } else if (is_hash_name && hash_byte == PUBLIC_CHANNEL_HASH) {
+          strcpy(reply, "> Filter: error 0x11 is Public, use 'filter channel add Public'");
+        } else if (addChannelMups(name, hash_only, hops, &updated) >= 0) {
           char hops_txt[32] = "";
           if (hops > 0) snprintf(hops_txt, sizeof(hops_txt), ", forwarded below %u hops", (unsigned)hops);
-          snprintf(reply, FILTER_REPLY_SIZE, "> Filter: channel %s %s%s%s", parts[k], updated ? "updated" : "added",
+          snprintf(reply, FILTER_REPLY_SIZE, "> Filter: channel %s %s%s%s", name, updated ? "updated" : "added",
                    hash_only ? " (hash only)" : "", hops_txt);
           save(fs);
         } else {
           strcpy(reply, "Failed");
         }
       } else if (n >= 4 && strcmp(parts[2], "remove") == 0) {
-        if (removeChannel(parts[3])) {
-          sprintf(reply, "> Filter: channel %s removed", parts[3]);
+        const char* name = parts[3];
+        char hash_name[5];
+        if (FilterMupsExt::parseHashName(name, nullptr, hash_name)) name = hash_name;   // mups
+        if (removeChannel(name)) {
+          sprintf(reply, "> Filter: channel %s removed", name);
           save(fs);
         } else {
           strcpy(reply, "Failed");
@@ -633,6 +649,7 @@ const uint8_t* Filter::watchedSecret(uint8_t channel_hash) const {
 bool Filter::addWatch(const char* name) {
   if (name == nullptr || name[0] == '\0' || strlen(name) >= sizeof(FilterChannel::name)) return false;
   if (strcmp(name, "Public") == 0) return false;   // always watched
+  if (FilterMupsExt::isHashName(name)) return false;   // mups: a bare hash byte has no key to read with
 
   int free_slot = -1;
   for (int i = 0; i < FILTER_WATCH_COUNT; i++) {
@@ -765,6 +782,8 @@ bool Filter::getChannelHash(const char* name, mesh::GroupChannel* gc) {
 
   // get channel hash
   mesh::Utils::sha256(gc->hash, sizeof(gc->hash), gc->secret, 16);
+  // mups: "0xNN" names the hash byte itself; the key derived above only serves as the slot's tag
+  FilterMupsExt::parseHashName(name, &gc->hash[0]);
   return true;
 }
 
