@@ -198,6 +198,12 @@ the list. Rules are stored in `/hopfilter` (same file format).
 
 Details: [`docs/packet_filter_reference.md`](docs/packet_filter_reference.md) (Hop filter, Path mode, Hop limit per channel).
 
+**The packet filter of PowerSaving-v18 is switched off.** Since 2026-12-04 PowerSaving-v18 ships its own
+packet filter (IoTThinks PR #40). mups keeps the DMC filter described here, because both use the CLI
+command `filter`: the repeaters are built with `-D PACKET_FILTER=0` (`platformio.ini`).
+[`docs/packet_filter.md`](docs/packet_filter.md) and `docs/packet_filter_builder.html` therefore do **not**
+apply to mups.
+
 Not taken over from `dmc-dev`: `dc.gate` / true TX duty window, the region fix for
 transport code 0, the companion receive filter, companion SNMP / OTA – they are
 outside the repeater packet filter.
@@ -259,6 +265,8 @@ Full syntax and details: [`docs/cli_commands.md`](docs/cli_commands.md).
 | `get radio.rxps` / `set radio.rxps …` | all roles | PowerSaving-v18 | RX duty-cycle power saving (companions since PowerSaving-v18) |
 | `powersaving` / `powersaving on\|off` | Companion | PowerSaving-v18 | Shows / switches the companion power management (default `on`), saved in the preferences. ESP32 BLE builds: BLE sleep and CPU frequency 10–80 MHz (no light sleep), applied immediately; switched off: fixed CPU frequency. nRF52: sleep when idle. Independent of `set radio.rxps`. |
 | `get reboot.interval` / `set reboot.interval <hours>` | Repeater, Sensor | PowerSaving-v18 | Periodic reboot, `0` = off (default) |
+| `battery` / `battery off` / `battery <suspend-mV> <resume-mV>` | Repeater | PowerSaving-v18 | Battery-controlled forwarding, off by default, see [`docs/battery-forwarding.md`](docs/battery-forwarding.md) |
+| `get radio.fem.rxps` / `set radio.fem.rxps on\|off` | Repeater, Room Server (Heltec V4.3, V4.3 R8, Wireless Tracker V2) | PowerSaving-v18 | LNA bypass while the radio sleeps in RX power saving, default `on`, see [`docs/cli_commands.md`](docs/cli_commands.md) |
 | `powerlog` | Repeater, Room Server, Sensor | PowerSaving-v18 | Last reset reason; on nRF52 also last shutdown reason and boot voltage |
 | `sensor` | Repeater, Room Server, Sensor | PowerSaving-v18 | Shows the I2C and GPS pins of the board and whether GPS is configured |
 | `get cad` | all roles | PowerSaving-v18 | Shows `on`/`off` and the channel-busy counter (`channel busy` = CAD scans that detected activity, so one waiting packet can add several). **Repeater, mups:** the reply also shows `blocked <n>` (send attempts that found the channel busy and had to wait = busy episodes) and `forced <n>` (first transmissions started anyway after the 4 s busy limit; resends are never forced, see `get resend.hops`). Example: `> on; channel busy: 812, blocked 57, forced 2`. Counted since boot / `clear stats`. |
