@@ -35,6 +35,7 @@
 #include <helpers/TxtDataHelpers.h>
 #include <helpers/RegionMap.h>
 #include <helpers/RoutingPolicy.h>
+#include <helpers/MeshClock.h>
 #include "RateLimiter.h"
 #include "Filter.h"
 
@@ -102,6 +103,8 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   bool region_load_active;
   unsigned long dirty_contacts_expiry;
   Filter _filter;
+  MeshClock _mesh_clock;              // mesh clock sync: UTC from signed advert timestamps (opt-in)
+  unsigned long next_mesh_clock_check;
 #if MAX_NEIGHBOURS
   NeighbourInfo neighbours[MAX_NEIGHBOURS];
 #endif
@@ -128,6 +131,9 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
 
   File openAppend(const char* fname);
   bool isLooped(const mesh::Packet* packet, const uint8_t max_counters[]);
+  void applyMeshClockPrefs();
+  void checkMeshClock();
+  void handleMeshClockCommand(const char* args, char* reply);
 
 protected:
   float getAirtimeBudgetFactor() const override {
