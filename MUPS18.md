@@ -35,7 +35,7 @@ the firmware reports them as `v1.18.0.mups<n>` (test builds: `v1.18.0.dev-<hash>
 | PR #3595 | [nRF52: fix clock / uptime jump every 48.5 days](https://github.com/meshcore-dev/MeshCore/pull/3595) (author AkkerKid) | port branch `mu/pr-3595-ps18` | **new in mups18-4**, hand port, see [Changed behaviour](#changed-behaviour) |
 | Fixes from MeshCore `dev` | [meshcore-dev/MeshCore `dev`](https://github.com/meshcore-dev/MeshCore/tree/dev): `d6045b57` (#3950), `a751b4c3` (#3926), `d27a8bc1` (#3903), `e4f89eb9` ("sec patch"), `909cb38d` (#3835), `e296494d` (#3945, hand port) | branch `mu/upstream-fixes-ps18` | **new in mups18-4**, taken ahead of an official release, see [Changed behaviour](#changed-behaviour); merge conflict with PR #2834 resolved once, then automatic (rerere) |
 | Noise-floor fix | [IoTThinks PR #36](https://github.com/IoTThinks/MeshCore/pull/36) (Kernel-Error), so far only in IoTThinks `Dev-PS18` (`82be93f1`) | branch `mu/nf36-ps18` | **new in mups18-4**, taken ahead; removed again as soon as it is part of PowerSaving-v18 |
-| DMC packet filter | [Dutch-MeshCore `dmc-dev`](https://github.com/Dutch-MeshCore/MeshCore/tree/dmc-dev) (`7df3767c`) | port branch `mu/dmc-filter-ps18` | **repeater only, off by default and in dry-run mode** (after `filter on` it only counts until `filter dryrun off`), own fixes and defaults as in mups17; filter files updated to the Dutch state `ecfb2d41`; since mups18-4: advert cache 1024 entries, hop limit per channel, group data (GRP_DATA) in the channel list, `filter path mode` (idea: [marcelverdult/meshcore_filter](https://github.com/marcelverdult/meshcore_filter)) |
+| DMC packet filter | [Dutch-MeshCore `dmc-dev`](https://github.com/Dutch-MeshCore/MeshCore/tree/dmc-dev) (`7df3767c`) | port branch `mu/dmc-filter-ps18` | **repeater only, off by default and in dry-run mode** (after `filter on` it only counts until `filter dryrun off`), own fixes and defaults as in mups17; filter files updated to the Dutch state `ecfb2d41`; since mups18-4: advert cache 1024 entries, hop limit per channel, group data (GRP_DATA) in the channel list, `filter path mode` (idea: [marcelverdult/meshcore_filter](https://github.com/marcelverdult/meshcore_filter)); new in mups18-5: hop filter `filter hop …` (taken over from the same project) |
 | Airtime reserve for scoped floods | idea and design from [ACETyr/MeshCore](https://github.com/ACETyr/MeshCore) | port branch `mu/scoped-reserve-ps18` | same as mups17: **repeater only, off by default** |
 | Own changes | branch `mu/mups18-own` | merge | default settings (radio preset, 10 % duty cycle, repeater values), this document; since mups18-4 also the cherry-picks from MeshCore `dev` `35379365` (CLI reply buffer, #3807) and `483b310a` (CC310 mutex, #3849 – no effect in mups, see below) |
 
@@ -122,6 +122,10 @@ this with `(dry-run)`) and still forwards everything. Look at the statistics fir
 to real filtering with `filter dryrun off`. `filter reset` restores these defaults, including
 dry-run on. A repeater that already has a stored `/filter_prefs` keeps its current settings.
 
+**Channel list defaults (new install / `filter reset`):** `#bot`, `#bots` (new in mups18-5), `#test`,
+`#ping` and `#wetter` are forwarded below 3 hops, `#wardriving` is never forwarded. A repeater with
+stored filter settings keeps its list; add the new entry there with `filter channel add #bots hops 3`.
+
 **Hop limit defaults (new install / `filter reset`):** REQ (00), RESPONSE (01) and ANON_REQ (07) are limited to
 **5** hops (6 in mups18-1); all other packet types have no filter hop limit (`flood.max` applies). The filter
 stays off and in dry-run until you switch it on.
@@ -165,7 +169,34 @@ only (8 bytes per entry, +6 KB). `filter stats advert` shows `cache x/1024`.
   the previous behaviour (path mode `any`, every listed channel fully blocked). `filter reset` resets both
   files.
 
-Details: [`docs/packet_filter_reference.md`](docs/packet_filter_reference.md) (Path mode, Hop limit per channel).
+**Hop filter (new in mups18-5):**
+
+> **Careful, two similar commands:** `filter hop …` (**without s**) blocks floods by **which repeaters**
+> are in their path. `filter hops <type> <n>` (**with s**) limits **how far** a packet type may travel.
+> The name `filter hop` was kept so that it matches the firmware it comes from. Typing
+> `filter hops add|del|remove|list|clear` replies with a hint to the right command.
+
+Taken over from [marcelverdult/meshcore_filter](https://github.com/marcelverdult/meshcore_filter)
+(`27f72aaf`, MIT; rule logic in `examples/simple_repeater/HopFilter.h`, mups integration in
+`FilterHopMups.cpp`). Up to 8 rules, each naming one repeater or two neighbouring ones (first 3 bytes of
+the public key):
+
+| Command | Effect |
+|---|---|
+| `filter hop add <A>` or `add <A>,<B>` | block floods whose path **ends** with `A` (or `A`, `B`) = heard from that repeater (default `end`) |
+| `filter hop add start <A>[,<B>]` | block floods whose path begins with it |
+| `filter hop add path <A>,<B>` | block floods in which `A` is directly followed by `B` anywhere |
+| `filter hop list [page]` | rules with drops, split by path hash size 1/2/3 bytes |
+| `filter hop del [end\|start\|path] <A>[,<B>]` / `filter hop clear` | delete one rule / all rules |
+
+A blocked flood is not taken in at all (neither processed nor forwarded, not marked as seen), so a copy
+over another path still gets through. Only as many bytes are compared as the packet uses per path entry:
+in 1-byte paths other repeaters with the same first byte are hit too. `start` and `path` rules can be
+dodged or forged by a sender, the last path entry cannot. Differences to the original: switched by
+`filter on|off` and `filter dryrun`, ACL contacts exempt, `filter hop clear` added, `filter reset` empties
+the list. Rules are stored in `/hopfilter` (same file format).
+
+Details: [`docs/packet_filter_reference.md`](docs/packet_filter_reference.md) (Hop filter, Path mode, Hop limit per channel).
 
 Not taken over from `dmc-dev`: `dc.gate` / true TX duty window, the region fix for
 transport code 0, the companion receive filter, companion SNMP / OTA – they are
@@ -234,6 +265,7 @@ Full syntax and details: [`docs/cli_commands.md`](docs/cli_commands.md).
 | `get rx.errors` / `get rx.errors snr\|rssi\|len\|last` | Repeater | own | Receive errors by cause (`ok`, `crc` split into `pay`/`hdr`/`unk`, `other`, `err share`), histograms by SNR, RSSI and frame length, and the latest damaged frames; usable remotely. Example: `> ok 2745, crc 377 (pay 372, hdr 5, unk 0), other 0 (last 0), err share 12%`. Counted since boot / `clear stats`. Explanation of every option and how to read the results: [Diagnosing receive errors](#diagnosing-receive-errors-and-channel-access-repeater). |
 | `get outpath [path]` / `set outpath <hop1,hop2,…\|path\|direct\|clear\|flood>` | Repeater (remote admin only) | PowerSaving-v18 (= PR #2586) | Override the direct reply path to the logged-in client; `get/set outpath path` uses the path observed after the client's latest flood login |
 | `filter …` | Repeater | DMC packet filter | see `docs/packet_filter_reference.md` |
+| `filter hop add\|del\|list\|clear` | Repeater | meshcore_filter | Block floods by the repeaters in their path; **not** the same as `filter hops` (see [DMC packet filter](#dmc-packet-filter)) |
 | `get max.resend` / `set max.resend <0-3>` | all roles | PR #2670 | Max. resend attempts for direct packets, `0` = off, default `2`. `get` also shows the resend ratio (repeater; companion since mups18-4). |
 | `set fwd.scoped.reserve <0-100>` / `get fwd.scoped.reserve` / `get fwd.scoped.stats` | Repeater | own (idea: ACETyr) | Airtime reserve for scoped floods |
 

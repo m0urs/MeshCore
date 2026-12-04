@@ -643,6 +643,7 @@ Paketfilter-Kanalliste wie bei einer Neuinstallation (Filter selbst bleibt aus b
 
 ```
 filter channel add #bot hops 3
+filter channel add #bots hops 3
 filter channel add #test hops 3
 filter channel add #ping hops 3
 filter channel add #wetter hops 3
