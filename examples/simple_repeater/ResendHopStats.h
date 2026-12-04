@@ -12,6 +12,9 @@
 //   cancelled - a queued resend was dropped: the next hop's forward was overheard, or on the final
 //               hop the destination's ACK
 //   ended     - the last resend of a sequence was transmitted and nothing had cancelled it before
+//   dropped   - a queued resend was given up unsent because the channel stayed busy (PR #2670 never
+//               forces a resend). Shown as a 4th figure only when it is not 0. Such a sequence is
+//               neither cancelled nor ended and is not watched for a late answer.
 // A high share of "ended" for one next hop means resends to it are sent blindly. The numbers do NOT
 // tell whether that neighbour received the packet, only that this node did not hear it forwarding.
 //
@@ -50,7 +53,7 @@ class ResendHopStats {
   struct Entry {
     uint8_t  hash[3];
     uint8_t  hash_len;    // 0 = slot unused (always 0 for the "dest" entry)
-    uint32_t started, cancelled, ended;
+    uint32_t started, cancelled, ended, dropped;
     uint32_t last_event;  // millis of the latest event, used to pick a slot for reuse
     uint32_t late, late_sum_ms, late_max_ms;   // ended sequences answered after all
   };
@@ -132,13 +135,17 @@ class ResendHopStats {
     }
   }
 
-  // "<hop> started/cancelled/ended", or with 'late': "<hop> late/ended [avg/max s]"
+  // "<hop> started/cancelled/ended[/dropped]", or with 'late': "<hop> late/ended [avg/max s]"
   static int formatEntry(char* dest, size_t room, const Entry* e, bool late) {
     char name[8];
     formatName(name, e);
     if (!late) {
-      return snprintf(dest, room, "%s %u/%u/%u", name,
-                      (unsigned)e->started, (unsigned)e->cancelled, (unsigned)e->ended);
+      int k = snprintf(dest, room, "%s %u/%u/%u", name,
+                       (unsigned)e->started, (unsigned)e->cancelled, (unsigned)e->ended);
+      if (e->dropped > 0 && k > 0 && (size_t)k < room) {
+        k += snprintf(dest + k, room - k, "/%u", (unsigned)e->dropped);
+      }
+      return k;
     }
     if (e->late == 0) return snprintf(dest, room, "%s 0/%u", name, (unsigned)e->ended);
     unsigned avg = (e->late_sum_ms / e->late + 50) / 100;   // tenths of a second
@@ -176,7 +183,7 @@ public:
 
     bool final_hop_ack = pkt->getPayloadType() == PAYLOAD_TYPE_ACK &&
                          (pkt->getPathHashCount() == 0 || we_are_next_hop);
-    bool dest_pending = _dest.started > _dest.cancelled + _dest.ended;
+    bool dest_pending = _dest.started > _dest.cancelled + _dest.ended + _dest.dropped;
     if (final_hop_ack && !dest_pending && oldest_dest != NULL) countLate(*oldest_dest, now);
   }
 
@@ -195,13 +202,14 @@ public:
     e->last_event = now;
     if (event == RESEND_EV_START) e->started++;
     else if (event == RESEND_EV_CANCEL) e->cancelled++;
+    else if (event == RESEND_EV_DROP) e->dropped++;
     else if (event == RESEND_EV_END) {
       e->ended++;
       watch(pkt, e, now);
     }
   }
 
-  // Writes "> s/c/e: <hop> started/cancelled/ended ..." into 'reply' (at most 'max_len' chars incl.
+  // Writes "> s/c/e: <hop> started/cancelled/ended[/dropped] ..." into 'reply' (at most 'max_len' chars incl.
   // NUL), or with 'late' "> late/ended: <hop> late/ended avg/max ..." for hops with ended sequences.
   // Entries are sorted by "ended" (highest first); entries that do not fit are summarised as "+N".
   void format(char* reply, size_t max_len, bool late = false) const {

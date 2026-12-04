@@ -31,7 +31,7 @@ the firmware reports them as `v1.18.0.mups<n>` (test builds: `v1.18.0.dev-<hash>
 | PR #2834 | [Separate replay counters for login and messages](https://github.com/meshcore-dev/MeshCore/pull/2834) | squashed cherry-pick | repeater / room server / sensor |
 | PR #3260 | [Send flood ACK on DM retries](https://github.com/meshcore-dev/MeshCore/pull/3260) | squashed cherry-pick | – |
 | PR #3536 | [Beeps for silence and unsilence](https://github.com/meshcore-dev/MeshCore/pull/3536) | squashed cherry-pick | companion UI only; T1000-E button debounce 20 ms |
-| PR #2670 | [Repeated sending of direct packets](https://github.com/meshcore-dev/MeshCore/pull/2670) | port branch `mu/pr-2670-ps18` | port of PR head `9ef20a07`, see below |
+| PR #2670 | [Repeated sending of direct packets](https://github.com/meshcore-dev/MeshCore/pull/2670) | port branch `mu/pr-2670-ps18` | port of PR head `29a1a0aa`, see below |
 | PR #3595 | [nRF52: fix clock / uptime jump every 48.5 days](https://github.com/meshcore-dev/MeshCore/pull/3595) (author AkkerKid) | port branch `mu/pr-3595-ps18` | **new in mups18-4**, hand port, see [Changed behaviour](#changed-behaviour) |
 | Fixes from MeshCore `dev` | [meshcore-dev/MeshCore `dev`](https://github.com/meshcore-dev/MeshCore/tree/dev): `d6045b57` (#3950), `a751b4c3` (#3926), `d27a8bc1` (#3903), `e4f89eb9` ("sec patch"), `909cb38d` (#3835), `e296494d` (#3945, hand port) | branch `mu/upstream-fixes-ps18` | **new in mups18-4**, taken ahead of an official release, see [Changed behaviour](#changed-behaviour); merge conflict with PR #2834 resolved once, then automatic (rerere) |
 | Noise-floor fix | [IoTThinks PR #36](https://github.com/IoTThinks/MeshCore/pull/36) (Kernel-Error), so far only in IoTThinks `Dev-PS18` (`82be93f1`) | branch `mu/nf36-ps18` | **new in mups18-4**, taken ahead; removed again as soon as it is part of PowerSaving-v18 |
@@ -41,7 +41,7 @@ the firmware reports them as `v1.18.0.mups<n>` (test builds: `v1.18.0.dev-<hash>
 
 ### PR #2670 – partial port
 
-Since mups18-4 the port follows PR head `9ef20a07` (mups18-1 to mups18-3: `33e17bbd`): resend of direct packets
+Since mups18-5 the port follows PR head `29a1a0aa` (mups18-4: `9ef20a07`, mups18-1 to mups18-3: `33e17bbd`): resend of direct packets
 (Dispatcher/Mesh/Packet), `max.resend` setting and statistics, non-invasive
 channel check before a resend. **On by default** with `max.resend 2`, as in the PR
 (`mups18-1` to `mups18-4`: `3`; existing devices keep their stored value);
@@ -56,11 +56,23 @@ Left out on purpose up to mups18-3, because they conflict with RX power saving
 **Aligned with PR head `9ef20a07` (new in mups18-4):** the leftovers of the RX-desync watchdog in
 `Dispatcher.cpp/.h` (dead code in mups) are removed, and `get max.resend` on the companion now also
 shows the resend ratio, as in the PR. Since mups18-5 the default `max.resend` is the PR's `2`
-again; the port differs from the PR only by the RX power saving guard described below and a
-diagnostic hook for `get resend.hops`.
+again; the port differs from the PR only by the RX power saving guard and the busy-wait timer
+reset described below and a diagnostic hook for `get resend.hops`.
+
+**Changes of PR head `29a1a0aa` (new in mups18-5):**
+
+- A queued resend is cancelled only by a copy heard **further down the path**; a copy from upstream
+  no longer cancels it.
+- A resend is **never forced** onto a busy channel: after 4 s it gets the check of a first
+  transmission and is sent if that is clear, otherwise it is dropped.
+- A next hop whose forward was not overheard for 3 packets in a row (counted at the second resend)
+  gets only **one** resend per packet until a forward of it is overheard again.
+- ACK duplicates are detected by CRC plus attempt byte, so a late retry of a message is not
+  mistaken for a duplicate.
 
 **Resend diagnostics (repeater):** `get resend.hops` shows per next hop how many resend sequences
-were started, cancelled and ended (all resends sent, nothing heard). `get resend.late` shows how
+were started, cancelled and ended (all resends sent, nothing heard); a fourth figure appears when
+resends were dropped because the channel stayed busy, e.g. `6ABCAD 38/30/7/1`. `get resend.late` shows how
 many of the ended ones were answered within 60 s after all, with average and maximum delay, e.g.
 `89D343 3/4 2.4/5.1s`. `dest` is the final hop; its late ACKs cannot be tied to a message and are
 approximate. Both are reset by `clear stats` or a reboot and do not change how packets are resent.
@@ -218,7 +230,7 @@ Full syntax and details: [`docs/cli_commands.md`](docs/cli_commands.md).
 | `get reboot.interval` / `set reboot.interval <hours>` | Repeater, Sensor | PowerSaving-v18 | Periodic reboot, `0` = off (default) |
 | `powerlog` | Repeater, Room Server, Sensor | PowerSaving-v18 | Last reset reason; on nRF52 also last shutdown reason and boot voltage |
 | `sensor` | Repeater, Room Server, Sensor | PowerSaving-v18 | Shows the I2C and GPS pins of the board and whether GPS is configured |
-| `get cad` | all roles | PowerSaving-v18 | Shows `on`/`off` and the channel-busy counter (`channel busy` = CAD scans that detected activity, so one waiting packet can add several). **Repeater, mups:** the reply also shows `blocked <n>` (send attempts that found the channel busy and had to wait = busy episodes) and `forced <n>` (transmissions started anyway after the 4 s busy limit). Example: `> on; channel busy: 812, blocked 57, forced 2`. Counted since boot / `clear stats`. |
+| `get cad` | all roles | PowerSaving-v18 | Shows `on`/`off` and the channel-busy counter (`channel busy` = CAD scans that detected activity, so one waiting packet can add several). **Repeater, mups:** the reply also shows `blocked <n>` (send attempts that found the channel busy and had to wait = busy episodes) and `forced <n>` (first transmissions started anyway after the 4 s busy limit; resends are never forced, see `get resend.hops`). Example: `> on; channel busy: 812, blocked 57, forced 2`. Counted since boot / `clear stats`. |
 | `get rx.errors` / `get rx.errors snr\|rssi\|len\|last` | Repeater | own | Receive errors by cause (`ok`, `crc` split into `pay`/`hdr`/`unk`, `other`, `err share`), histograms by SNR, RSSI and frame length, and the latest damaged frames; usable remotely. Example: `> ok 2745, crc 377 (pay 372, hdr 5, unk 0), other 0 (last 0), err share 12%`. Counted since boot / `clear stats`. Explanation of every option and how to read the results: [Diagnosing receive errors](#diagnosing-receive-errors-and-channel-access-repeater). |
 | `get outpath [path]` / `set outpath <hop1,hop2,…\|path\|direct\|clear\|flood>` | Repeater (remote admin only) | PowerSaving-v18 (= PR #2586) | Override the direct reply path to the logged-in client; `get/set outpath path` uses the path observed after the client's latest flood login |
 | `filter …` | Repeater | DMC packet filter | see `docs/packet_filter_reference.md` |
@@ -312,7 +324,7 @@ sender looks like.
 | `on` / `off` | Hardware CAD (channel activity detection) before sending |
 | `channel busy` | CAD scans that detected activity (one waiting packet can add several) |
 | `blocked` | Send attempts that found the channel busy (a packet in reception, a CAD hit or the RSSI gate) and had to wait = busy episodes |
-| `forced` | Transmissions started anyway after the 4 s busy limit. A few per day were seen on a repeater with a clean channel; many forced sends mean the channel was often busy for 4 s or longer |
+| `forced` | Transmissions started anyway after the 4 s busy limit (not resends: those are sent only if the channel is then clear, otherwise dropped and counted in `get resend.hops`). A few per day were seen on a repeater with a clean channel; many forced sends mean the channel was often busy for 4 s or longer |
 
 Counted since boot or `clear stats`.
 

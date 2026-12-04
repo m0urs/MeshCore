@@ -52,7 +52,7 @@ iotthings/PowerSaving-v18
   + PRs aus PRS=(1349 2834 3260 3536)   (je ein Squash-Commit; #2586 seit mups18-4 gestrichen, outpath kommt aus der Basis)
   + OWN=(mu/pr-2670-ps18 mu/pr-3595-ps18 mu/upstream-fixes-ps18
          mu/dmc-filter-ps18 mu/scoped-reserve-ps18 mu/mups18-own)
-  PORTED: 2670=9ef20a07…, 3595=1563e72a…   TRACKED: dutch/dmc-dev d405b797 (Filterdateien)
+  PORTED: 2670=29a1a0aa…, 3595=1563e72a…   TRACKED: dutch/dmc-dev d405b797 (Filterdateien)
 ```
 
 ### Remotes
@@ -461,8 +461,9 @@ Resend nicht mehr den RSSI, solange der Empfänger in der Schlafphase des RX-Pow
 **Neu in mups18-4:** Der Port folgt jetzt PR-Head `9ef20a07` (PORTED-Eintrag). Der PR selbst enthält
 Median-Schätzer und RX-Desync-Watchdog nicht mehr (jetzt PR #2933). Unterschiede zum PR damals nur noch: Default 3 und der RXPS-Schutz.
 
-**Neu in mups18-5:** Default `max.resend` wieder 2 wie im PR. Unterschiede zum PR nur noch der RXPS-Schutz und der
-Diagnose-Hook für `get resend.hops`.
+**Neu in mups18-5:** Default `max.resend` wieder 2 wie im PR; der Port folgt PR-Head `29a1a0aa` (PORTED-Eintrag).
+Unterschiede zum PR nur noch der RXPS-Schutz, der Diagnose-Hook für `get resend.hops` (inkl. Ereignis „Resend
+verworfen“) und der Reset des Warte-Timers auf `mu/mups18-own`.
 
 ### PR #3595 (Branch `mu/pr-3595-ps18`, neu ab mups18-4)
 
