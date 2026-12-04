@@ -42,7 +42,7 @@ the firmware reports them as `v1.18.0.mups<n>` (test builds: `v1.18.0.dev-<hash>
 
 ### PR #2670 – partial port
 
-Since mups18-5 the port follows PR head `29a1a0aa` (mups18-4: `9ef20a07`, mups18-1 to mups18-3: `33e17bbd`): resend of direct packets
+Since mups18-5 the port follows PR head `4dbec471` (mups18-4: `9ef20a07`, mups18-1 to mups18-3: `33e17bbd`): resend of direct packets
 (Dispatcher/Mesh/Packet), `max.resend` setting and statistics, non-invasive
 channel check before a resend. **On by default** with `max.resend 2`, as in the PR
 (`mups18-1` to `mups18-4`: `3`; existing devices keep their stored value);
@@ -57,10 +57,16 @@ Left out on purpose up to mups18-3, because they conflict with RX power saving
 **Aligned with PR head `9ef20a07` (new in mups18-4):** the leftovers of the RX-desync watchdog in
 `Dispatcher.cpp/.h` (dead code in mups) are removed, and `get max.resend` on the companion now also
 shows the resend ratio, as in the PR. Since mups18-5 the default `max.resend` is the PR's `2`
-again; the port differs from the PR only by the RX power saving guard and the busy-wait timer
-reset described below and a diagnostic hook for `get resend.hops`.
+again; the port differs from the PR only by the RX power saving guard described below and a
+diagnostic hook for `get resend.hops`.
 
-**Changes of PR head `29a1a0aa` (new in mups18-5):**
+**Changes of the PR since `9ef20a07` (new in mups18-5):**
+
+- The extra resend on the final hop is also cancelled by an ACK that the destination sends as a
+  **flood** (no return path to the sender); before, only a direct ACK cancelled it. Only the first
+  copy of an ACK cancels. The ACK cannot be matched to the message.
+- The 4 s limit for a busy channel now belongs to the one waiting packet: it ends when that packet
+  leaves the queue, so the next one does not inherit the wait.
 
 - A queued resend is cancelled only by a copy heard **further down the path**; a copy from upstream
   no longer cancels it.
@@ -90,13 +96,9 @@ Differences to the mups17 port:
   received still blocks the resend.
 - **Companion:** `get/set max.resend` is part of the official command handler,
   so it works in the rescue CLI and the companion CLI.
-- **Busy-wait timer reset (new, `Dispatcher::checkSend()`):** the 4 s limit for a
-  busy channel (`cad_busy_start`) is now cleared when no packet is due. PR #2670
-  can remove a queued resend while it waits for a free channel (downstream
-  forward overheard); the old start time then stayed, and the next packet that
-  met a busy channel was sent immediately instead of waiting. In the official
-  v1.18.0 a queued packet only leaves the queue by being sent, so the situation
-  does not arise there.
+- **Busy-wait timer reset (`Dispatcher::checkSend()`):** own fix since mups18-2, part of the PR
+  itself since mups18-5 (`fcd40e7a`, see above): a queued resend that is removed while it waits
+  for a free channel no longer leaves its start time behind.
 - **TRACE packets (new in mups18-3, contributed by Sebastian van de Meer in
   [#25](https://github.com/m0urs/MeshCore/pull/25) and [#26](https://github.com/m0urs/MeshCore/pull/26)):**
   a queued resend of a TRACE forward is now cancelled when the downstream forward

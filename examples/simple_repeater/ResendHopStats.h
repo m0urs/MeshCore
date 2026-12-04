@@ -23,9 +23,10 @@
 // are checked against that list (observe(), called for every received packet):
 //   relay hop - the same packet (same hash) heard with fewer path entries than we sent it with, i.e.
 //               forwarded further down the route. Copies from upstream have more entries and do not count.
-//   dest      - an ACK on the final hop. An ACK cannot be tied to one message, so, like the resend
-//               cancel of PR #2670, it is credited to the oldest remembered one, and only while no
-//               final-hop resend is still pending. Treat the "dest" figure as approximate.
+//   dest      - an ACK on the final hop: a direct one, or the flood ACK of a destination without a
+//               return path (no path entries yet). An ACK cannot be tied to one message, so, like the
+//               resend cancel of PR #2670, it is credited to the oldest remembered one, and only while
+//               no final-hop resend is still pending. Treat the "dest" figure as approximate.
 // The time shown is measured from the end of the last resend. A short delay can simply be the answer
 // to that last transmission; it shows that the neighbour can be heard, not that earlier copies were lost.
 //
@@ -165,7 +166,10 @@ public:
 
   // Called for every received packet. 'we_are_next_hop': the first path entry is this node.
   void observe(const mesh::Packet* pkt, bool we_are_next_hop, uint32_t now) {
-    if (!pkt->isRouteDirect() || pkt->getPayloadType() == PAYLOAD_TYPE_TRACE) return;
+    // an ACK sent as flood and heard straight from its sender only counts for the final hop
+    bool flood_ack = pkt->isRouteFlood() && pkt->getPayloadType() == PAYLOAD_TYPE_ACK &&
+                     pkt->getPathHashCount() == 0;
+    if ((!pkt->isRouteDirect() && !flood_ack) || pkt->getPayloadType() == PAYLOAD_TYPE_TRACE) return;
 
     Watch* oldest_dest = NULL;
     for (int i = 0; i < RESEND_LATE_SLOTS; i++) {
@@ -174,7 +178,7 @@ public:
       if (now - w.ended_at > RESEND_LATE_WINDOW_MS) { w.active = false; continue; }
       if (w.hop_len == 0) {
         if (oldest_dest == NULL || now - w.ended_at > now - oldest_dest->ended_at) oldest_dest = &w;
-      } else if (w.type == pkt->getPayloadType() && pkt->getPathHashCount() < w.path_count &&
+      } else if (!flood_ack && w.type == pkt->getPayloadType() && pkt->getPathHashCount() < w.path_count &&
                  memcmp(w.pkt_hash, pkt->calculatePacketHash(), MAX_HASH_SIZE) == 0) {
         countLate(w, now);
         return;
