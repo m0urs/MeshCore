@@ -124,6 +124,7 @@ typedef uint32_t  DispatcherAction;
 #define RESEND_EV_START   0   // first resend of a packet was queued (a resend sequence begins)
 #define RESEND_EV_CANCEL  1   // a queued resend was dropped: downstream forward or final-hop ACK heard
 #define RESEND_EV_END     2   // a resend was transmitted and no further resend follows (no echo before it)
+#define RESEND_EV_DROP    3   // a queued resend was dropped unsent: the channel stayed busy (see checkSend())
 
 // Resend window model. The resend must wait for the DOWNSTREAM relay's forward to arrive and
 // cancel it via isRetryMatch. The forward latency decomposes into:

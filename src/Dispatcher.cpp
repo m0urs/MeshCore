@@ -329,7 +329,10 @@ void Dispatcher::checkSend() {
           Packet* drop = _mgr->getNextOutbound(now);   // same 'now' as the peek above: this is 'pending'
           MESH_DEBUG_PRINTLN("%s Dispatcher::checkSend(): channel still busy, dropping queued resend",
                              getLogDateTime());
-          if (drop) releasePacket(drop);
+          if (drop) {
+            onResendEvent(drop, RESEND_EV_DROP);   // mups: diagnostics, the sequence ends here
+            releasePacket(drop);
+          }
           cad_busy_start = 0;  // reset busy state
           return;
         }
