@@ -59,6 +59,12 @@ shows the resend ratio, as in the PR. Since mups18-5 the default `max.resend` is
 again; the port differs from the PR only by the RX power saving guard described below and a
 diagnostic hook for `get resend.hops`.
 
+**Resend diagnostics (repeater):** `get resend.hops` shows per next hop how many resend sequences
+were started, cancelled and ended (all resends sent, nothing heard). `get resend.late` shows how
+many of the ended ones were answered within 60 s after all, with average and maximum delay, e.g.
+`89D343 3/4 2.4/5.1s`. `dest` is the final hop; its late ACKs cannot be tied to a message and are
+approximate. Both are reset by `clear stats` or a reboot and do not change how packets are resent.
+
 Differences to the mups17 port:
 
 - **`Mesh.cpp`:** merged with v1.18.0 change #3573 – the direct retransmit

@@ -477,6 +477,10 @@ void MyMesh::logRxRaw(float snr, float rssi, const uint8_t raw[], int len) {
 }
 
 void MyMesh::logRx(mesh::Packet *pkt, int len, float score) {
+  // mups: look for late answers to ended resend sequences (CLI "get resend.late")
+  _resend_hops.observe(pkt, pkt->getPathHashCount() > 0 && self_id.isHashMatch(pkt->path, pkt->getPathHashSize()),
+                       millis());
+
 #ifdef WITH_BRIDGE
   if (_prefs.bridge_pkt_src == 1) {
     bridge.sendPacket(pkt);
@@ -1385,6 +1389,10 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
     //   <next hop hash> started/cancelled/ended, "dest" = final hop to the destination.
     // Sorted by "ended" (resend sequences that ran to the end without an echo). Details: ResendHopStats.h
     _resend_hops.format(reply, 150);
+  } else if (strcmp(command, "get resend.late") == 0) {
+    // mups: ended resend sequences that were answered after all (within 60 s):
+    //   <next hop hash> late/ended average/maximum delay after the last resend. Details: ResendHopStats.h
+    _resend_hops.format(reply, 150, true);
   } else if (sender_timestamp == 0 && strcmp(command, "get acl") == 0) {
     Serial.println("ACL:");
     for (int i = 0; i < acl.getNumClients(); i++) {
