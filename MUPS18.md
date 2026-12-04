@@ -35,7 +35,7 @@ the firmware reports them as `v1.18.0.mups<n>` (test builds: `v1.18.0.dev-<hash>
 | PR #3595 | [nRF52: fix clock / uptime jump every 48.5 days](https://github.com/meshcore-dev/MeshCore/pull/3595) (author AkkerKid) | port branch `mu/pr-3595-ps18` | **new in mups18-4**, hand port, see [Changed behaviour](#changed-behaviour) |
 | Fixes from MeshCore `dev` | [meshcore-dev/MeshCore `dev`](https://github.com/meshcore-dev/MeshCore/tree/dev): `d6045b57` (#3950), `a751b4c3` (#3926), `d27a8bc1` (#3903), `e4f89eb9` ("sec patch"), `909cb38d` (#3835), `e296494d` (#3945, hand port) | branch `mu/upstream-fixes-ps18` | **new in mups18-4**, taken ahead of an official release, see [Changed behaviour](#changed-behaviour); merge conflict with PR #2834 resolved once, then automatic (rerere) |
 | Noise-floor fix | [IoTThinks PR #36](https://github.com/IoTThinks/MeshCore/pull/36) (Kernel-Error), so far only in IoTThinks `Dev-PS18` (`82be93f1`) | branch `mu/nf36-ps18` | **new in mups18-4**, taken ahead; removed again as soon as it is part of PowerSaving-v18 |
-| DMC packet filter | [Dutch-MeshCore `dmc-dev`](https://github.com/Dutch-MeshCore/MeshCore/tree/dmc-dev) (`7df3767c`) | port branch `mu/dmc-filter-ps18` | **repeater only, off by default and in dry-run mode** (after `filter on` it only counts until `filter dryrun off`), own fixes and defaults as in mups17; filter files updated to the Dutch state `ecfb2d41`; since mups18-4: advert cache 1024 entries, hop limit per channel, group data (GRP_DATA) in the channel list, `filter path mode` (idea: [marcelverdult/meshcore_filter](https://github.com/marcelverdult/meshcore_filter)); new in mups18-5: hop filter `filter hop …` (taken over from the same project) |
+| DMC packet filter | [Dutch-MeshCore `dmc-dev`](https://github.com/Dutch-MeshCore/MeshCore/tree/dmc-dev) (`e10bd6e3`) | port branch `mu/dmc-filter-ps18` | **repeater only, off by default and in dry-run mode** (after `filter on` it only counts until `filter dryrun off`), own fixes and defaults as in mups17; since mups18-5: advert limiter for 2048 origins, private watch channels, allow rules, minimum SNR; since mups18-4: hop limit per channel, group data (GRP_DATA) in the channel list, `filter path mode` (idea: [marcelverdult/meshcore_filter](https://github.com/marcelverdult/meshcore_filter)); new in mups18-5: hop filter `filter hop …` (taken over from the same project) |
 | Airtime reserve for scoped floods | idea and design from [ACETyr/MeshCore](https://github.com/ACETyr/MeshCore) | port branch `mu/scoped-reserve-ps18` | same as mups17: **repeater only, off by default** |
 | Own changes | branch `mu/mups18-own` | merge | default settings (radio preset, 10 % duty cycle, repeater values), this document; since mups18-4 also the cherry-picks from MeshCore `dev` `35379365` (CLI reply buffer, #3807) and `483b310a` (CC310 mutex, #3849 – no effect in mups, see below) |
 
@@ -108,7 +108,7 @@ Differences to the mups17 port:
 
 ### DMC packet filter
 
-Updated to the Dutch-MeshCore state `7df3767c` (mups18-1: `ecfb2d41`, mups17: `34d1c16f`): the Dutch
+Updated to the Dutch-MeshCore state `e10bd6e3` (mups18-4: `7df3767c`, mups18-1: `ecfb2d41`, mups17: `34d1c16f`): the Dutch
 refactoring (shared `MessageContent.h`, rule and path list editing) and their
 fix that builds the rate limiters from the active prefs are included. Same own
 changes as in mups17: channel block by key, limiters in sync (now via the Dutch
@@ -141,11 +141,21 @@ The value 5 is deliberate: requests and responses are a large share of the forwa
 more than 5 hops away cannot be administered reliably anyway. To allow more, set `filter hops 0 <n>`,
 `filter hops 1 <n>` and `filter hops 7 <n>` on the repeater.
 
-**Advert cache (new in mups18-4):** the advert limiter remembers up to **1024** advert origins
-(`ADVERT_CACHE_SIZE` in `examples/simple_repeater/AdvertLimiter.h`, Dutch default 256). A full cache
-overwrites the oldest entry, so a node can be forgotten before the advert window (`filter advert <h>`)
-ends; with 256 entries a repeater reported a full cache after about 37 hours. The cache lives in RAM
-only (8 bytes per entry, +6 KB). `filter stats advert` shows `cache x/1024`.
+**Advert limiter (new in mups18-5, from Dutch-MeshCore):** instead of a list of origins (mups18-4: 1024
+entries) the limiter now keeps compact bit patterns in 8 time slices: fixed 4 KB RAM, sized for **2048**
+origins per window (`filter advert <h>`). A repeat inside the window is always caught; rarely (about 2 in
+100 at 2048 origins, according to the author) a node that never passed is held back too. An origin is held
+back for at least the window and at most 1/7 of it longer. Changing the window or rebooting forgets all
+origins. `filter stats advert` shows `cache x/2048`.
+
+**Further filter additions (new in mups18-5, from Dutch-MeshCore, all unused until configured):**
+
+| Command | Effect |
+|---|---|
+| `filter watch add <name> <32\|64 hex>` | private channel for the sender/text rules and `filter age` (not for `filter channel`); the key is stored in `/filter_prefs` and never shown |
+| `filter allow add\|remove <sender> [channel]` / `filter allow list` / `filter stats allow` | senders the sender and text rules let through (8 entries) |
+| `filter snr <dB>\|off` / `filter stats snr` | do not forward floods heard below this SNR; default off |
+| rule patterns | `[a-z]`, `{n,m}`, `a\|b`, `$`, `\` in sender and text rules. A stored rule containing one of these characters changes its meaning |
 
 **Extensions (new in mups18-4, own code in `examples/simple_repeater/FilterMupsExt.h`; idea from
 [marcelverdult/meshcore_filter](https://github.com/marcelverdult/meshcore_filter)):**
