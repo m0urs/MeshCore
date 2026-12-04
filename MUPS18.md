@@ -139,6 +139,9 @@ only (8 bytes per entry, +6 KB). `filter stats advert` shows `cache x/1024`.
   Adding a listed channel again changes its setting; `filter channel list` marks a limit as `<3h`.
 - **Group data:** the channel list now also covers group data (`GRP_DATA`), not only group texts.
   A channel that is already blocked therefore blocks its group data too.
+- **Channel by hash byte (new in mups18-5):** `filter channel add hash 0xNN [hops <N>]` blocks a channel
+  whose name and key are unknown, e.g. `0xe6`. It drops every channel with that byte; `0x11` (Public)
+  is refused. Remove such entries before going back to older firmware.
 - **`filter path mode any|last`:** `any` (default, behaviour as before) compares every path entry when
   the packet is about to be forwarded, after it was marked as seen. `last` compares only the last path
   entry, i.e. the neighbour the packet was heard from, when the packet arrives and **before** it is
