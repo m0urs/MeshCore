@@ -21,6 +21,7 @@
 struct MupsDefaultChannel { const char* name; uint8_t hops; };
 static const MupsDefaultChannel MUPS_FILTER_DEFAULT_CHANNELS[] = {
   { "#bot", 3 },
+  { "#bots", 3 },
   { "#test", 3 },
   { "#ping", 3 },
   { "#wetter", 3 },

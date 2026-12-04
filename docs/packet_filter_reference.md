@@ -56,6 +56,9 @@ that setting actually dropped. See [Statistics](#statistics).
 | `filter path list` | Blocked path prefixes |
 | `filter path add <hex>` / `filter path remove <hex>` | Block or unblock a path prefix |
 | `filter path mode` / `filter path mode any \| last` | Match any path entry (default) or only the last hop, before the packet is marked as seen (mups) |
+| `filter hop list [page]` | Hop filter rules with their drops (mups, see [Hop filter](#hop-filter-mups)) |
+| `filter hop add [end \| start \| path] <hexA>[,<hexB>]` | Do not take in floods whose path shows this repeater or pair of repeaters (mups) |
+| `filter hop del [end \| start \| path] <hexA>[,<hexB>]` / `filter hop clear` | Delete one rule / all rules (mups) |
 | `filter sender list` | Sender rules, in evaluation order |
 | `filter sender add <name> [secs] [prob]` | Block, throttle or dose a sender (see [Sender and text rules](#sender-and-text-rules)) |
 | `filter sender remove <name>` | Remove a sender rule |
@@ -70,7 +73,7 @@ The same list is available on the device:
 
 ```text
 filter help
-> filter [ help | on | off | reset | dryrun | types | count | stats | hops | rate | channel | hash | malformed | advert | path | sender | text | watch | age ]
+> filter [ on | off | reset | dryrun | types | count | stats | hops | hop | rate | channel | hash | malformed | advert | path | sender | text | watch | age ]
 ```
 
 Commands that change a setting reply `> Filter: OK` unless noted otherwise.
@@ -111,8 +114,8 @@ This resets the settings, not the counters. Statistics are cleared by
 `clear stats` and on reboot.
 
 mups: on a new install (no stored filter settings) and after `filter reset` the
-channel list starts with `#bot`, `#test`, `#ping` and `#wetter` (each forwarded
-below 3 hops) and `#wardriving` (never forwarded). The filter itself stays off
+channel list starts with `#bot`, `#bots`, `#test`, `#ping` and `#wetter` (each
+forwarded below 3 hops) and `#wardriving` (never forwarded). The filter itself stays off
 and in dry-run, so these entries only take effect after `filter on` and
 `filter dryrun off`. A repeater that already has stored filter settings keeps
 its own list.
@@ -174,6 +177,11 @@ filter types
 ---
 
 # Hop Count Filtering
+
+> **`filter hops` is not `filter hop`.** `filter hops` (with **s**) limits how
+> *far* a packet of a given type may have travelled. `filter hop` (without s) is
+> the [Hop filter](#hop-filter-mups): it blocks floods by *which repeaters* are
+> in their path.
 
 Display current limits:
 
@@ -452,6 +460,94 @@ you another way:
   a prefix longer than the hash size never matches).
 
 The mode is stored in `/filter_mups` (see [Persistent Configuration](#persistent-configuration)).
+
+---
+
+# Hop filter (mups)
+
+> **`filter hop` (without s) is not `filter hops` (with s).**
+>
+> | Command | Question it answers |
+> | ------- | ------------------- |
+> | `filter hop ...` | **Which repeaters** did this flood come through? |
+> | `filter hops <type> <max_hops>` | **How far** has this packet travelled? |
+>
+> Typing `filter hops add` (or `del`, `remove`, `list`, `clear`) replies with an
+> error that points to the right command.
+
+The hop filter is taken over from
+[marcelverdult/meshcore_filter](https://github.com/marcelverdult/meshcore_filter)
+(MIT license). The command names follow that firmware. It holds up to **8
+rules** about other repeaters. A flood that a rule hits is not taken in: it is
+neither processed nor forwarded, and it is not marked as seen, so a copy of the
+same message arriving over another path is still accepted.
+
+```text
+filter hop add a1b2c3
+OK a1b2c3 blocked, no. 1
+filter hop add start 0d0e0f
+filter hop add path a1b2c3,d4e5f6
+filter hop list
+filter hop del a1b2c3
+filter hop clear
+OK hop list cleared
+```
+
+## Rules
+
+A repeater is named by its public key: at least the first 3 bytes (6 hex
+digits), or the whole key. Only the first 3 bytes are used. A rule names one
+repeater `A` or two neighbouring ones `A,B` (no blank; `A` nearer to the
+sender), plus the place in the path where they have to stand:
+
+| Place | Hits when | Forgeable by a sender |
+| ----- | --------- | --------------------- |
+| `end` (default) | the **last** path entry is `A`, i.e. this repeater heard the packet from `A`; with two: ... `A`, `B` | no for the last entry |
+| `start` | the path **begins** with `A` (or `A`, `B`) | yes |
+| `path` | `A` is directly followed by `B` anywhere (two repeaters only) | yes |
+
+Only as many bytes are compared as the packet uses per path entry (1, 2 or 3,
+chosen by the sender). In a 1-byte path the rule `a1b2c3` therefore also hits
+every other repeater whose key starts with `a1`. `filter hop add` warns when
+another known neighbour shares that first byte.
+
+Direct-routed packets and floods heard straight from their originator (empty
+path) are never dropped.
+
+`filter hop del` needs the same place and number of repeaters as the rule; the
+hex values may be shortened as long as only one rule matches.
+
+## How it fits into the packet filter
+
+* Active only with `filter on`. In dry-run a hit is counted and the packet is
+  taken in.
+* Packets to or from a contact in the ACL are exempt.
+* A packet that `filter path` in mode `last` already blocks is counted there only.
+
+`filter hop list` shows number, rule and drops, the drops split by the path hash
+size of the packet (1/2/3 bytes):
+
+```text
+filter hop list
+1/1
+1 a1b2c3 12/3/0
+2 start:0d0e0f 0/0/0
+```
+
+The drops are also part of the filter's path total. The counters per rule live in
+RAM and are cleared by `clear stats` and on reboot.
+
+## Differences from the Hop filter of meshcore_filter
+
+* Switched by `filter on|off` and `filter dryrun` (that firmware has its own
+  `set filter on|off`).
+* ACL contacts are exempt.
+* `filter hop clear` is new, `remove` is accepted for `del`.
+* `filter reset` empties the list too.
+
+The rules are stored in `/hopfilter`, in the same file format. A damaged file
+switches the hop filter off and is left as it is until `filter hop clear` or
+`filter reset`.
 
 ---
 
@@ -1016,6 +1112,9 @@ exactly in the Dutch-MeshCore layout:
 The file has a magic number, a version and a fixed size. A missing or damaged
 file is ignored: path mode `any`, no hop limits (every listed channel fully
 blocked). `filter reset` resets both files.
+
+The rules of the [Hop filter](#hop-filter-mups) are in a third file,
+`/hopfilter` (also reset by `filter reset`).
 
 ---
 

@@ -135,7 +135,8 @@ protected:
   }
 
   bool allowPacketForward(const mesh::Packet* packet) override;
-  bool filterRecvFloodPacket(mesh::Packet* packet) override;   // mups: filter path mode "last"
+  bool filterRecvFloodPacket(mesh::Packet* packet) override;   // mups: filter path mode "last", filter hop
+  static bool hopFilterNeighbour(void* ctx, uint16_t i, const uint8_t** key);   // mups: for "filter hop add"
   const char* getLogDateTime() override;
   void logRxRaw(float snr, float rssi, const uint8_t raw[], int len) override;
 

@@ -468,17 +468,35 @@ const char *MyMesh::getLogDateTime() {
   return tmp;
 }
 
-// mups: DMC filter path mode "last". Runs before the packet is marked as seen,
-// so a flood dropped here can still be taken in when it arrives via another
-// neighbour. Only a packet whose last hop is blocked gets past the first line.
-// A copy of it that was already seen is released here without being counted:
-// Mesh::onRecvPacket would ignore it anyway, and wasSeen() has already counted
-// it as a duplicate, so letting it through would count it a second time.
+// mups: DMC filter path mode "last" and the hop filter ("filter hop"). Both run
+// before the packet is marked as seen, so a flood dropped here can still be taken
+// in when it arrives via another path. Only a packet that one of them hits gets
+// past the second line. A copy of it that was already seen is released here
+// without being counted: Mesh::onRecvPacket would ignore it anyway, and wasSeen()
+// has already counted it as a duplicate, so letting it through would count it a
+// second time. A packet hit by both is counted for the path block only.
 bool MyMesh::filterRecvFloodPacket(mesh::Packet* packet) {
   int slot = _filter.lastHopSlot(packet);
-  if (slot < 0) return false;
+  int rule = slot < 0 ? _filter.hopRuleSlot(packet) : -1;
+  if (slot < 0 && rule < 0) return false;
   if (getTables()->wasSeen(packet)) return true;
-  return _filter.dropLastHop(packet, slot);
+  return slot >= 0 ? _filter.dropLastHop(packet, slot) : _filter.dropHopRule(packet, rule);
+}
+
+// mups: key of the i-th neighbour heard, for the collision warning of "filter hop add"
+bool MyMesh::hopFilterNeighbour(void* ctx, uint16_t i, const uint8_t** key) {
+#if MAX_NEIGHBOURS
+  const MyMesh* mesh = static_cast<const MyMesh*>(ctx);
+  uint16_t k = 0;
+  for (int j = 0; j < MAX_NEIGHBOURS; j++) {
+    if (mesh->neighbours[j].heard_timestamp == 0) continue;
+    if (k++ == i) {
+      *key = mesh->neighbours[j].id.pub_key;
+      return true;
+    }
+  }
+#endif
+  return false;
 }
 
 void MyMesh::logRxRaw(float snr, float rssi, const uint8_t raw[], int len) {
@@ -985,6 +1003,7 @@ void MyMesh::begin(FILESYSTEM *fs) {
   acl.load(_fs, self_id);
   // TODO: key_store.begin();
   region_map.load(_fs);
+  _filter.loadHopRules(_fs);   // mups: /hopfilter
   _filter.setRadio(_radio);   // for the saved-airtime estimate on drops
   _filter.load(_fs);
 
@@ -1321,6 +1340,8 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
       sendNodeDiscoverReq();
       strcpy(reply, "OK - Discover sent");
     }
+  } else if (_filter.hopCommand(_fs, command, reply, self_id.pub_key, hopFilterNeighbour, this)) {
+    // mups: "filter hop ..." answered (before the DMC parser, which splits the command in place)
   } else if (memcmp(command, "filter", 6) == 0) {
     _filter.handleCommand(_fs, command, reply);
   } else{

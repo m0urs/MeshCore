@@ -4,7 +4,7 @@
 // close to the limit, so guard it at compile time rather than let a future
 // subcommand overflow it silently.
 static const char FILTER_HELP[] =
-    "> filter [ help | on | off | reset | dryrun | types | count | stats | hops | rate | channel | hash | malformed | advert | path | sender | text | watch | age ]";
+    "> filter [ on | off | reset | dryrun | types | count | stats | hops | hop | rate | channel | hash | malformed | advert | path | sender | text | watch | age ]";   // mups: hop (instead of help, which the reader just typed)
 static const char FILTER_STATS_HELP[] =
     "> filter stats [ hops | rate | channel | hash | malformed | top | advert | path | air | sender | text | age ]";
 static const char FILTER_PATH_HELP[] =
@@ -269,6 +269,7 @@ void Filter::handleCommand(FILESYSTEM* fs, char* command, char* reply) {
       resetPrefs();
       strcpy(reply, "> Filter: preferences reset");
       save(fs);
+      saveHopRules(fs);   // mups: resetPrefs() emptied the hop filter list
     } else if (strcmp(parts[1], "count") == 0) {
       FilterStat::formatCount(reply, FILTER_REPLY_SIZE, _cnt);
     } else if (strcmp(parts[1], "stats") == 0) {

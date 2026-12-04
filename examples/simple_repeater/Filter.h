@@ -78,6 +78,7 @@ struct FilterPrefs {
 #include "FilterDefaultsMups.h"   // mups
 #define FILTER_MUPS_WITH_FS
 #include "FilterMupsExt.h"         // mups: channel hop limits, path mode "last" (own file /filter_mups)
+#include "HopFilter.h"             // mups: "filter hop ..." rules (own file /hopfilter, see FilterHopMups.cpp)
 
 class Filter {
   ClientACL *_acl;
@@ -91,6 +92,7 @@ class Filter {
   Counters _cnt;
   uint32_t _rng_state;
   FilterMupsExt _mups;   // mups: extension settings, stored in /filter_mups
+  HopFilter _hop;        // mups: hop filter rules, stored in /hopfilter
 
   // mups: slot of the listed channel that drops this group packet, -1 if none does
   int blockedChannelSlot(const mesh::Packet *packet) const;
@@ -150,9 +152,17 @@ public:
     memset(_text_last, 0, sizeof(_text_last));
     applyPrefs();                 // mups: limiters kept the old limits until reboot (Dutch initLimiters + advert window)
     _mups.reset();                // mups: extension settings back to their defaults too
+    _hop.factory();               // mups: empty hop filter list ('filter reset' saves it)
     applyMupsChannelDefaults();   // mups: default channel list (FilterDefaultsMups.h)
   }
-  void resetStats(void) { _cnt.reset(); }
+  void resetStats(void) { _cnt.reset(); _hop.resetCounters(); }   // mups: hop rule counters too
+  // mups: hop filter (FilterHopMups.cpp)
+  int hopRuleSlot(const mesh::Packet *packet);                 // before markSeen; -1 = no rule applies
+  bool dropHopRule(const mesh::Packet *packet, int rule);      // count it, verdict (dry-run aware)
+  void loadHopRules(FILESYSTEM *fs);
+  bool saveHopRules(FILESYSTEM *fs) const;
+  bool hopCommand(FILESYSTEM *fs, const char *command, char *reply, const uint8_t *self_key,
+                  HpNeighbourFn next, void *ctx);              // false if not a "filter hop" command
   bool allowPacketForward(const mesh::Packet *packet);
   int lastHopSlot(const mesh::Packet *packet);                 // mups: path mode "last", before markSeen
   bool dropLastHop(const mesh::Packet *packet, int slot);      // mups: count it, verdict (dry-run aware)
