@@ -36,6 +36,7 @@ the firmware reports them as `v1.18.0.mups<n>` (test builds: `v1.18.0.dev-<hash>
 | Fixes from MeshCore `dev` | [meshcore-dev/MeshCore `dev`](https://github.com/meshcore-dev/MeshCore/tree/dev): `d6045b57` (#3950), `a751b4c3` (#3926), `d27a8bc1` (#3903), `e4f89eb9` ("sec patch"), `909cb38d` (#3835), `e296494d` (#3945, hand port) | branch `mu/upstream-fixes-ps18` | **new in mups18-4**, taken ahead of an official release, see [Changed behaviour](#changed-behaviour); merge conflict with PR #2834 resolved once, then automatic (rerere) |
 | Noise-floor fix | [IoTThinks PR #36](https://github.com/IoTThinks/MeshCore/pull/36) (Kernel-Error), so far only in IoTThinks `Dev-PS18` (`82be93f1`) | branch `mu/nf36-ps18` | **new in mups18-4**, taken ahead; removed again as soon as it is part of PowerSaving-v18 |
 | DMC packet filter | [Dutch-MeshCore `dmc-dev`](https://github.com/Dutch-MeshCore/MeshCore/tree/dmc-dev) (`e10bd6e3`) | port branch `mu/dmc-filter-ps18` | **repeater only, off by default and in dry-run mode** (after `filter on` it only counts until `filter dryrun off`), own fixes and defaults as in mups17; since mups18-5: advert limiter for 2048 origins, private watch channels, allow rules, minimum SNR; since mups18-4: hop limit per channel, group data (GRP_DATA) in the channel list, `filter path mode` (idea: [marcelverdult/meshcore_filter](https://github.com/marcelverdult/meshcore_filter)); new in mups18-5: hop filter `filter hop …` (taken over from the same project) |
+| Mesh clock sync | [Dutch-MeshCore `dmc-dev`](https://github.com/Dutch-MeshCore/MeshCore/tree/dmc-dev) (commit `88871376`, author ElektroVodka) | port branch `mu/dmc-filter-ps18` | **new in mups18-5**, repeater only, **off by default**, see [Mesh clock sync](#mesh-clock-sync) |
 | Airtime reserve for scoped floods | idea and design from [ACETyr/MeshCore](https://github.com/ACETyr/MeshCore) | port branch `mu/scoped-reserve-ps18` | same as mups17: **repeater only, off by default** |
 | Own changes | branch `mu/mups18-own` | merge | default settings (radio preset, 10 % duty cycle, repeater values), this document; since mups18-4 also the cherry-picks from MeshCore `dev` `35379365` (CLI reply buffer, #3807) and `483b310a` (CC310 mutex, #3849 – no effect in mups, see below) |
 
@@ -216,7 +217,30 @@ apply to mups.
 
 Not taken over from `dmc-dev`: `dc.gate` / true TX duty window, the region fix for
 transport code 0, the companion receive filter, companion SNMP / OTA – they are
-outside the repeater packet filter.
+outside the repeater packet filter. Also not taken over: battery gate, fleet jobs,
+`radio2`, Dutch's receive duty cycle / `cpu.freq` and the LoRa firmware update design.
+
+### Mesh clock sync
+
+Taken over from Dutch-MeshCore (`88871376`, author ElektroVodka). A repeater
+without GPS, NTP or a battery-backed clock starts with a date in 2024; `filter age`
+and the malformed timestamp check stay inactive until the clock is set. With
+`clock mesh on` the repeater sets such an unset clock from the timestamps of the
+signed adverts it hears. **Off by default.**
+
+| Command | Meaning |
+|---|---|
+| `clock mesh` | status |
+| `clock mesh on` / `clock mesh off` | switch |
+| `clock mesh quorum <3-16>` | origins that must agree (default `5`) |
+| `clock mesh window <10-3600>` | agreement window in seconds (default `300`) |
+| `clock mesh timeout <10-1440>` | minutes after which a sample is dropped (default `360`) |
+
+A clock already set at boot, by an admin (`time`, `clock sync`) or by GPS is not
+touched. Anyone can sign adverts with any timestamp, so the result is a plausible
+time, not an authoritative one. Difference to Dutch-MeshCore: GPS only takes over
+if it has a valid fix at the moment of the check (once a minute). Details:
+[`docs/cli_commands.md`](docs/cli_commands.md).
 
 ### Airtime reserve for scoped floods
 
@@ -239,6 +263,7 @@ Unchanged from mups17 (`set fwd.scoped.reserve <0-100>`, default `0` = off,
 |---|---|---|
 | DMC packet filter (repeater) | off, **dry-run on** | `filter on` (it then only counts), `filter dryrun off` (it then really drops) |
 | Airtime reserve for scoped floods (repeater) | off | `set fwd.scoped.reserve <1-100>` |
+| Mesh clock sync (repeater) | off | `clock mesh on` |
 
 Always active (bug fixes / small behaviour changes, not switchable):
 PR #1349, PR #2834, PR #3260, PR #3536, `outpath` (only when set), PR #3595, the fixes from MeshCore `dev`
@@ -282,6 +307,7 @@ Full syntax and details: [`docs/cli_commands.md`](docs/cli_commands.md).
 | `get cad` | all roles | PowerSaving-v18 | Shows `on`/`off` and the channel-busy counter (`channel busy` = CAD scans that detected activity, so one waiting packet can add several). **Repeater, mups:** the reply also shows `blocked <n>` (send attempts that found the channel busy and had to wait = busy episodes) and `forced <n>` (first transmissions started anyway after the 4 s busy limit; resends are never forced, see `get resend.hops`). Example: `> on; channel busy: 812, blocked 57, forced 2`. Counted since boot / `clear stats`. |
 | `get rx.errors` / `get rx.errors snr\|rssi\|len\|last` | Repeater | own | Receive errors by cause (`ok`, `crc` split into `pay`/`hdr`/`unk`, `other`, `err share`), histograms by SNR, RSSI and frame length, and the latest damaged frames; usable remotely. Example: `> ok 2745, crc 377 (pay 372, hdr 5, unk 0), other 0 (last 0), err share 12%`. Counted since boot / `clear stats`. Explanation of every option and how to read the results: [Diagnosing receive errors](#diagnosing-receive-errors-and-channel-access-repeater). |
 | `get outpath [path]` / `set outpath <hop1,hop2,…\|path\|direct\|clear\|flood>` | Repeater (remote admin only) | PowerSaving-v18 (= PR #2586) | Override the direct reply path to the logged-in client; `get/set outpath path` uses the path observed after the client's latest flood login |
+| `clock mesh …` | Repeater | Dutch-MeshCore | Set an unset clock from signed adverts, off by default, see [Mesh clock sync](#mesh-clock-sync) |
 | `filter …` | Repeater | DMC packet filter | see `docs/packet_filter_reference.md` |
 | `filter hop add\|del\|list\|clear` | Repeater | meshcore_filter | Block floods by the repeaters in their path; **not** the same as `filter hops` (see [DMC packet filter](#dmc-packet-filter)) |
 | `get max.resend` / `set max.resend <0-3>` | all roles | PR #2670 | Max. resend attempts for direct packets, `0` = off, default `2`. `get` also shows the resend ratio (repeater; companion since mups18-4). |
