@@ -327,6 +327,7 @@ void Dispatcher::checkSend() {
     if (cad_busy_start == 0) {
       cad_busy_start = now;   // record when CAD busy state started
       cad_busy_pkt = pending;
+      n_cad_blocked++;        // mups: start of a new busy episode
     }
 
     if (now - cad_busy_start > getCADFailMaxDuration()) {
@@ -348,6 +349,7 @@ void Dispatcher::checkSend() {
         }
       } else {
         _err_flags |= ERR_EVENT_CAD_TIMEOUT;
+        n_cad_forced++;       // mups: busy for too long, transmitting anyway
 
         MESH_DEBUG_PRINTLN("%s Dispatcher::checkSend(): CAD busy max duration reached!", getLogDateTime());
         // channel activity has gone on too long... (Radio might be in a bad state)

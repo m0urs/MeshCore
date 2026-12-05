@@ -71,6 +71,8 @@ struct RepeaterStats {
   uint32_t n_recv_errors;
 };
 
+#include "ResendHopStats.h"   // mups: resend diagnostics per next hop
+
 struct NeighbourInfo {
   mesh::Identity id;
   uint32_t advert_timestamp;
@@ -134,6 +136,7 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
 #if PACKET_FILTER
   ChannelFilter _filter;   // packet filter rules (two profiles), persisted in /filter_rules.json
 #endif
+  ResendHopStats _resend_hops;   // mups: CLI "get resend.hops"
 #if defined(WITH_RS232_BRIDGE)
   RS232Bridge bridge;
 #elif defined(WITH_ESPNOW_BRIDGE)
@@ -172,6 +175,7 @@ protected:
   void logRx(mesh::Packet* pkt, int len, float score) override;
   void logTx(mesh::Packet* pkt, int len) override;
   void logTxFail(mesh::Packet* pkt, int len) override;
+  void onResendEvent(const mesh::Packet* pkt, uint8_t event) override;   // mups: resend diagnostics
   int calcRxDelay(float score, uint32_t air_time) const override;
 
   uint32_t getRetransmitDelay(const mesh::Packet* packet) override;
