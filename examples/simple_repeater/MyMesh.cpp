@@ -752,7 +752,7 @@ void MyMesh::onPeerDataRecv(mesh::Packet *packet, uint8_t type, int sender_idx, 
 
         mesh::Packet *ack = createAck(ack_hash);
         if (ack) {
-          if (mesh::Packet::isValidPathLen(client->out_path_len)) {
+          if (mesh::Packet::isValidPathLen(client->out_path_len) && !is_retry) {
             sendDirect(ack, client->out_path, client->out_path_len, TXT_ACK_DELAY);
           } else {
             sendFloodReply(ack, TXT_ACK_DELAY, packet->getPathHashSize());
