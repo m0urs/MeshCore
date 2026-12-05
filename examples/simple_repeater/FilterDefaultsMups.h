@@ -10,7 +10,7 @@
 // Kept in its own file so updates of the Dutch filter files do not touch it.
 // Change the values here, not in Filter.h.
 
-#define MUPS_FILTER_ADVERT_HOURS   24   // per-origin advert window (h), 0 = off
+#define MUPS_FILTER_ADVERT_HOURS  120   // per-origin advert window (h), 0 = off; was 24 up to mups18-5-rc1
 #define MUPS_FILTER_AGE_MINS       30   // drop readable group texts older than this (min), 0 = off
 #define MUPS_FILTER_REQ_HOPS        5   // hop limit for REQ (00), RESPONSE (01), ANON_REQ (07); was 6 in mups18-1
 #define MUPS_FILTER_HOPS_OFF       64   // "no hop limit" (flood.max applies)

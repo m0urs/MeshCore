@@ -20,7 +20,9 @@ A **dry-run** mode counts every drop but still forwards, so a setting can be
 sized before it is enforced. Every drop also adds the packet's estimated
 time-on-air to a **saved airtime** counter.
 
-The filter is **disabled by default**.
+The filter is **disabled by default**, and **dry-run is on**: after `filter on`
+it only counts until `filter dryrun off`. All defaults are listed under
+[mups default configuration](#mups-default-configuration).
 
 Direct-routed packets bypass the filter. Priority packets involving known ACL contacts are also exempt.
 
@@ -37,7 +39,7 @@ that setting actually dropped. See [Statistics](#statistics).
 | `filter` | Status and the drop totals per reason |
 | `filter help` | List every subcommand |
 | `filter on` / `filter off` | Enable or disable filtering |
-| `filter reset` | Restore all settings to their defaults |
+| `filter reset` | Restore all settings to the [mups defaults](#mups-default-configuration) |
 | `filter dryrun` | Current dry-run state |
 | `filter dryrun on` / `filter dryrun off` | Count drops without dropping (see [Dry-run](#dry-run)) |
 | `filter types` | List the packet type IDs |
@@ -93,7 +95,7 @@ Display the current status:
 
 ```text
 filter
-> Filter on: Blocked [ Hops: 326 | Rate: 0 | Channel: 0 | Hash: 8097 | Malformed: 0 ]
+> Filter on: Blocked [ Hops: 326 | Rate: 0 | Channel: 41 | Hash: 0 | Malformed: 2 ] (dry-run)
 ```
 
 Enable filtering:
@@ -110,7 +112,7 @@ filter off
 > Filter: off
 ```
 
-Reset all settings to their defaults:
+Reset all settings to the [mups defaults](#mups-default-configuration):
 
 ```text
 filter reset
@@ -142,7 +144,7 @@ mistaken for real drops:
 
 ```text
 filter
-> Filter on: Blocked [ Hops: 3 | Rate: 12 | Channel: 1 | Hash: 0 | Malformed: 2 ] (dry-run)
+> Filter on: Blocked [ Hops: 3 | Rate: 0 | Channel: 1 | Hash: 0 | Malformed: 2 ] (dry-run)
 ```
 
 Watch `filter stats <topic>` and `filter stats air` until the numbers look
@@ -154,7 +156,7 @@ filter dryrun off
 ```
 
 Dry-run is persisted like every other setting, so a repeater left in dry-run
-stays in dry-run across a reboot. Default: `off`.
+stays in dry-run across a reboot. mups default: **`on`**.
 
 ---
 
@@ -190,24 +192,28 @@ filter types
 > the [Hop filter](#hop-filter-mups): it blocks floods by *which repeaters* are
 > in their path.
 
-Display current limits:
+Display current limits (shown here: the mups defaults):
 
 ```text
 filter hops
 [TYPE: MAX_HOPS]
-00: 8
-01: 8
-02: 8
-03: 8
-04: 8
-05: 32
-06: 8
-07: 8
-08: 8
-09: 8
-10: 8
-11: 8
+00: 5
+01: 5
+02: 64
+03: 64
+04: 64
+05: 64
+06: 64
+07: 5
+08: 64
+09: 64
+10: 64
+11: 64
 ```
+
+A packet is forwarded while it has made **fewer** hops than the limit. `64` means
+no filter hop limit; the general `flood.max...` settings apply in any case and are
+checked first.
 
 Set the maximum hop count for a packet type:
 
@@ -215,57 +221,56 @@ Set the maximum hop count for a packet type:
 filter hops <type> <max_hops>
 ```
 
-Example:
+Example (sets the mups default for REQ):
 
 ```text
-filter hops 05 16
+filter hops 00 5
 > Filter: OK
 ```
 
 The drops this limit caused are reported by `filter stats hops`.
 
-**mups defaults** (new install / `filter reset`) differ from the table below:
-REQ, RESPONSE and ANON_REQ are limited to **5** hops, all other types have no
-filter hop limit (value `64`; `flood.max` applies).
+mups default limits (new install / `filter reset`):
 
-Default limits (Dutch-MeshCore):
-
-| Packet Type | Max Hops |
-| ----------- | -------- |
-| REQ         | 8        |
-| RESPONSE    | 8        |
-| TXT_MSG     | 8        |
-| ACK         | 8        |
-| ADVERT      | 8        |
-| GRP_TXT     | 32       |
-| GRP_DATA    | 8        |
-| ANON_REQ    | 8        |
-| PATH        | 8        |
-| TRACE       | 8        |
-| MULTIPART   | 8        |
-| CONTROL     | 8        |
+| ID | Packet Type | Max Hops |
+| -- | ----------- | -------- |
+| 00 | REQ         | **5**    |
+| 01 | RESPONSE    | **5**    |
+| 02 | TXT_MSG     | 64 (none) |
+| 03 | ACK         | 64 (none) |
+| 04 | ADVERT      | 64 (none) |
+| 05 | GRP_TXT     | 64 (none) |
+| 06 | GRP_DATA    | 64 (none) |
+| 07 | ANON_REQ    | **5**    |
+| 08 | PATH        | 64 (none) |
+| 09 | TRACE       | 64 (none) |
+| 10 | MULTIPART   | 64 (none) |
+| 11 | CONTROL     | 64 (none) |
 
 ---
 
 # Rate Limiting
 
-Display current configuration:
+**mups sets no rate limits by default** (new install / `filter reset`): every
+packet type has the limit `0` = off. Enable one only where you see a need for it.
+
+Display current configuration (shown here: the mups defaults):
 
 ```text
 filter rate
 [TYPE: LIMIT,SECS,SOFT]
-00: 5,60,0
-01: 5,60,0
-02: 20,60,0
-03: 5,60,0
-04: 10,60,0
-05: 20,60,0
-06: 5,60,0
-07: 5,60,0
-08: 5,60,0
-09: 5,60,0
-10: 5,60,0
-11: 5,60,0
+00: 0,60,0
+01: 0,60,0
+02: 0,60,0
+03: 0,60,0
+04: 0,60,0
+05: 0,60,0
+06: 0,60,0
+07: 0,60,0
+08: 0,60,0
+09: 0,60,0
+10: 0,60,0
+11: 0,60,0
 ```
 
 The third column is the **soft cutoff** (see below); `0` means it is off.
@@ -276,18 +281,22 @@ Configure a rate limit:
 filter rate <type> <limit> <seconds> [soft]
 ```
 
-Example:
+Example (not a default, only to show the syntax):
 
 ```text
 filter rate 05 20 60
 > Filter: OK
 ```
 
-The drops this limit caused are reported by `filter stats rate`.
+This allows up to **20 Group Text packets every 60 seconds**. The drops a limit
+caused are reported by `filter stats rate`.
 
-This allows up to **20 Group Text packets every 60 seconds**.
+Setting the limit to **0** disables rate limiting for that packet type:
 
-Setting the limit to **0** disables rate limiting for that packet type.
+```text
+filter rate 05 0 60
+> Filter: OK
+```
 
 Group Text (type 05) is counted last: after the channel block list, the
 malformed scan, the age limit and the sender/text rules. Traffic those already
@@ -313,22 +322,7 @@ a full stop at 20. `soft` must be **less than** `limit`; `0` (the default) keeps
 the hard cutoff. The setting is per packet type and is stored in `/filter_prefs`
 like the rest of the rate configuration.
 
-Default limits:
-
-| Packet Type | Limit     |
-| ----------- | --------- |
-| REQ         | 5 / 60 s  |
-| RESPONSE    | 5 / 60 s  |
-| TXT_MSG     | 20 / 60 s |
-| ACK         | 5 / 60 s  |
-| ADVERT      | 10 / 60 s |
-| GRP_TXT     | 20 / 60 s |
-| GRP_DATA    | 5 / 60 s  |
-| ANON_REQ    | 5 / 60 s  |
-| PATH        | 5 / 60 s  |
-| TRACE       | 5 / 60 s  |
-| MULTIPART   | 5 / 60 s  |
-| CONTROL     | 5 / 60 s  |
+mups default for every packet type: limit `0` (off), window `60` s, soft cutoff `0` (off).
 
 ---
 
@@ -345,7 +339,7 @@ Display the current window:
 
 ```text
 filter advert
-> Filter: advert origin window 0h (cache 0/2048)
+> Filter: advert origin window 120h (cache 0/2048)
 ```
 
 Set the window:
@@ -357,11 +351,11 @@ filter advert <hours>
 Example:
 
 ```text
-filter advert 48
+filter advert 120
 > Filter: OK
 ```
 
-Each origin is now re-flooded at most once every 48 hours. Allowed values are
+Each origin is now re-flooded at most once every 120 hours (5 days). Allowed values are
 `0` to `720` hours (30 days); `0` turns the window off, and changing it
 forgets every remembered origin. Origins are keyed on the advert's full
 32-byte public key.
@@ -392,11 +386,16 @@ The window runs *before* the per-type advert rate limit, so a repeat advert
 never consumes the budget of a legitimate one. Drops are reported by
 `filter stats advert`.
 
-Default:
+mups default (new install / `filter reset`):
 
 ```text
-0 (off)
+120 (hours)
 ```
+
+With this window a changed advert (new name or position) of a node that already
+passed is not forwarded again until its window has run out. A repeater that
+already has stored filter settings keeps its value; set it there with
+`filter advert 120`.
 
 ---
 
@@ -816,7 +815,10 @@ filter channel list
 0xe6 (E6 hash)
 ```
 
-* Every channel with this hash byte is dropped, including unrelated ones.
+> **WARNING: there is a high risk of blocking other channels than the one you
+> mean. There are only 256 possible hash bytes, so many different channels share
+> the same one. Every one of them is dropped.**
+
 * A hop limit works as usual: `filter channel add hash 0xe6 hops 3`.
 * `filter channel remove 0xe6` removes the entry; upper and lower case are the same.
 * `hash` is required. `0x11` is refused because it is the hash byte of Public;
@@ -912,7 +914,7 @@ Be careful with this one. Nodes flood with 1-byte path hashes by default, so a
 minimum of `2` discards nearly all flood traffic rather than just the abusive
 part. `filter stats hash` shows exactly that.
 
-Default:
+mups default:
 
 ```text
 1
@@ -926,7 +928,7 @@ Display the current setting:
 
 ```text
 filter malformed
-> Filter: malformed text scan off
+> Filter: malformed text scan on
 ```
 
 Enable validation:
@@ -957,10 +959,10 @@ The malformed scan reads the Public channel only. A packet the Public key cannot
 open (a private channel whose hash byte happens to equal Public's, `11`) is not
 judged and passes.
 
-Default:
+mups default:
 
 ```text
-off
+on
 ```
 
 ---
@@ -973,18 +975,19 @@ or trickle in late are not repeated again, and neither are messages stamped
 ahead of time (a spammer setting the date days into the future).
 
 ```text
-filter age 60
+filter age 30
 > Filter: OK
 filter age
-> Message age: max 60m, dropped 0
+> Message age: max 30m, dropped 0
 filter age off
 > Filter: OK
 ```
 
-* Range **1-10080 minutes** (one week). `off` or `0` turns it off. Default: off.
+* Range **1-10080 minutes** (one week). `off` or `0` turns it off. mups default:
+  **30** minutes.
 * It checks the time the **sender** put in the message against the repeater's
   own clock. The same limit applies to stamps in the future: with
-  `filter age 60` a message stamped more than an hour ahead is dropped too.
+  `filter age 30` a message stamped more than 30 minutes ahead is dropped too.
 * Only channels the repeater can read are checked: **Public**, plus any `#`
   channel on the [watch list](#which-channels-the-rules-can-read). Direct
   messages and other channels are encrypted with keys the repeater does not
@@ -1003,8 +1006,9 @@ authoritative.
 
 **Choose a margin for other people's clocks.** A phone or node whose clock runs
 behind stamps its messages in the past, one whose clock runs ahead stamps them
-in the future. With a tight limit either kind is dropped. Start generous (for example `filter age 60`), try it with
-`filter dryrun on`, and check `filter stats age` before going lower.
+in the future. With a tight limit either kind is dropped. Try it with
+`filter dryrun on`, and check `filter stats age` before going below the default
+of 30.
 
 ---
 
@@ -1014,7 +1018,7 @@ Display filter status:
 
 ```text
 filter
-> Filter on: Blocked [ Hops: 3 | Rate: 12 | Channel: 1 | Hash: 0 | Malformed: 2 ]
+> Filter on: Blocked [ Hops: 3 | Rate: 0 | Channel: 1 | Hash: 0 | Malformed: 2 ]
 ```
 
 Display per-packet-type statistics:
@@ -1022,12 +1026,12 @@ Display per-packet-type statistics:
 ```text
 filter count
 [TYPE: HOPS, RATE]
-00: 0, 0
+00: 2, 0
 01: 0, 0
 02: 0, 0
 03: 0, 0
 04: 0, 0
-05: 2, 10
+05: 0, 0
 06: 0, 0
 07: 0, 0
 08: 0, 0
@@ -1038,9 +1042,9 @@ filter count
 
 Meaning:
 
-* Packet Type 05 (Group Text)
+* Packet Type 00 (REQ)
 * 2 packets blocked by hop limit
-* 10 packets blocked by rate limiting
+* no packets blocked by rate limiting
 
 ## Per-topic detail
 
@@ -1085,19 +1089,20 @@ caused it in brackets:
 ```text
 filter stats hops
 [TYPE: DROPS(MAX)]
-04: 326(8)
-05: 8097(32)
+00: 326(5)
+01: 97(5)
 
 filter stats rate
-[TYPE: DROPS(LIMIT/SECS)]
-02: 12(20/60)
+> Filter: no rate drops recorded
 ```
 
-Type 05 dropped 8097 packets against a hop limit of 32; type 02 dropped 12
-against a limit of 20 per 60 seconds. That is the whole question — *is this
+Type 00 dropped 326 packets against a hop limit of 5; no rate limit is set. With
+a rate limit the reply lists `type: drops(limit/secs)`. That is the whole question — *is this
 limit doing work, and is it set right* — in one line.
 
 ### hash
+
+With a minimum of 2 set (`filter hash 2`, the default is 1):
 
 ```text
 filter stats hash
@@ -1106,7 +1111,7 @@ filter stats hash
 ```
 
 The split is the path hash size the dropped packets carried. A large `1B`
-figure against a minimum of 2 means the setting is rejecting ordinary traffic
+figure against such a minimum means the setting is rejecting ordinary traffic
 rather than abuse — nodes flood with 1-byte path hashes by default.
 
 ### channel
@@ -1148,7 +1153,7 @@ totals.
 
 ```text
 filter stats advert
-> Advert origins: window 48h, dropped 132, cache 87/2048
+> Advert origins: window 120h, dropped 132, cache 87/2048
 ```
 
 The window in force, the adverts dropped because their origin had already
@@ -1166,7 +1171,7 @@ filter stats snr
 
 ```text
 filter stats age
-> Message age: max 60m, dropped 37
+> Message age: max 30m, dropped 37
 ```
 
 The limit in force and the group texts it dropped. While the clock is not set
@@ -1240,7 +1245,7 @@ The following settings persist across reboots:
 * Message age limit
 
 Files written by older firmware are shorter; the settings they do not contain
-load at their defaults. The advert origin cache is not persisted.
+load as off (not as the mups defaults). The advert origin cache is not persisted.
 
 mups keeps its own additions in a second file, so that `/filter_prefs` stays
 exactly in the Dutch-MeshCore layout:
@@ -1261,41 +1266,42 @@ The rules of the [Hop filter](#hop-filter-mups) are in a third file,
 
 ---
 
-# Recommended Configuration
+# mups default configuration
 
-In any case, if you want to block the spammer (July 2026), make sure to use the following, which is included in the busy repeater example, but not in the typical repeater.
+These are the settings mups recommends. A new install has them, and
+`filter reset` restores them. A repeater that already has stored filter settings
+keeps its own values when the firmware is updated.
+
+| Setting | mups default |
+| ------- | ------------ |
+| `filter on` / `off` | **off** |
+| `filter dryrun` | **on** |
+| `filter hops` | `00`, `01`, `07`: **5**; all other types `64` (no filter limit) |
+| `filter rate` | no limits (all types `0`, window 60 s, soft cutoff `0`) |
+| `filter advert` | **120** hours |
+| `filter age` | **30** minutes |
+| `filter malformed` | **on** |
+| `filter hash` | `1` |
+| `filter snr` | off |
+| `filter channel list` | `#bot`, `#bots`, `#test`, `#ping`, `#wetter` below 3 hops; `#wardriving` never forwarded |
+| `filter path`, `filter hop`, `filter sender`, `filter text`, `filter allow` | no entries |
+| `filter path mode` | `any` |
+| `filter watch list` | Public only |
+
+To put the filter to work with these settings:
 
 ```text
-filter rate 02 5 60
+filter reset                only if you want to discard your own settings
+filter on                   counts only, dry-run is on
+filter stats air            watch for a while
+filter dryrun off           drop for real
 ```
 
-## Typical Public Repeater
+`filter reset` also deletes your own channels, rules and path entries.
 
-```text
-filter on
-filter hash 1
-filter malformed on
-filter rate 05 20 60
-filter rate 02 20 60
-filter hops 05 32
-```
+---
 
-## Busy or Abused Repeater
-
-```text
-filter on
-filter hash 2
-filter malformed on
-filter rate 05 10 60
-filter rate 02 5 60
-filter rate 04 5 60
-filter advert 24
-filter hops 05 16
-filter hops 02 16
-filter hops 04 8
-```
-
-Take into account that `filter hash 2` will block (not forward) all "legacy" packets that are not using multibyte paths.
+# Usage examples
 
 ## Blocking a Noisy Channel
 
@@ -1329,11 +1335,19 @@ renamed sender evades it.
 
 ## Isolating One Upstream Repeater
 
+For a neighbour of your repeater:
+
+```text
+filter hop add <A>
+```
+
+For everything that passed a repeater anywhere in the path:
+
 ```text
 filter path add <hex prefix>
 ```
 
-Monitor `filter stats path` to confirm the entry is doing the work, and
+Monitor `filter hop list` or `filter stats path` to confirm the entry is doing the work, and
 remember that a short prefix also catches every other repeater whose ID starts
 the same way.
 
@@ -1352,11 +1366,11 @@ Nothing is dropped while dry-run is on; the counters show what *would* be.
 
 # Important Notes
 
-* Filtering is disabled by default. You have to enable it.
+* Filtering is disabled by default and dry-run is on. You have to `filter on` and `filter dryrun off`.
 * In dry-run every drop is counted but nothing is dropped; the status line ends in `(dry-run)`.
 * Only forwarded packets are filtered.
 * Direct-routed packets always bypass the filter.
-* Channel blocking only affects `GRP_TXT` packets.
+* Channel blocking affects `GRP_TXT` and, in mups, `GRP_DATA` packets.
 * Malformed message validation only applies to `GRP_TXT` packets.
 * Rate limits are applied per packet type, not per sender. The advert window is the exception: it is per origin.
 * Path prefixes are matched against whole path entries; a prefix longer than the packet's hash size never matches.
