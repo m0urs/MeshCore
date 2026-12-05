@@ -38,6 +38,12 @@ the hop filter is taken over from that project. The packet filter of PowerSaving
 is switched off in mups (both use the command `filter`), so `docs/packet_filter.md`
 and `docs/packet_filter_builder.html` do **not** apply.
 
+Not taken over from `dmc-dev`, as they are outside the repeater packet filter:
+`dc.gate` / true TX duty window, the region fix for transport code 0, the companion
+receive filter, companion SNMP / OTA, fleet jobs, `radio2`, `cpu.freq`, the LoRa
+firmware update design, and Dutch's battery gate and receive duty cycle
+(PowerSaving-v18 has its own commands for those two: `battery`, `radio.rxps`).
+
 Direct-routed packets bypass the filter. Priority packets involving known ACL contacts are also exempt.
 
 Configuration and statistics are kept apart. Every `filter <setting>` command
