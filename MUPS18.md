@@ -12,6 +12,9 @@ the firmware reports them as `v1.18.0.mups<n>` (test builds: `v1.18.0.dev-<hash>
 ## Contents
 
 1. [What is included](#what-is-included)
+   - [Path filters: which one for what](#path-filters-which-one-for-what)
+   - [Mesh clock sync](#mesh-clock-sync)
+   - [Credits](#credits)
    - [Core features and optional features](#core-features-and-optional-features)
    - [Changes compared to mups17](#changes-compared-to-mups17)
 2. [Additional and changed CLI commands](#additional-and-changed-cli-commands-compared-to-meshcore-main)
@@ -31,10 +34,10 @@ the firmware reports them as `v1.18.0.mups<n>` (test builds: `v1.18.0.dev-<hash>
 | PR #2834 | [Separate replay counters for login and messages](https://github.com/meshcore-dev/MeshCore/pull/2834) | squashed cherry-pick | repeater / room server / sensor |
 | PR #3260 | [Send flood ACK on DM retries](https://github.com/meshcore-dev/MeshCore/pull/3260) | squashed cherry-pick | – |
 | PR #3536 | [Beeps for silence and unsilence](https://github.com/meshcore-dev/MeshCore/pull/3536) | squashed cherry-pick | companion UI only; T1000-E button debounce 20 ms |
-| PR #2670 | [Repeated sending of direct packets](https://github.com/meshcore-dev/MeshCore/pull/2670) | port branch `mu/pr-2670-ps18` | port of PR head `29a1a0aa`, see below |
+| PR #2670 | [Repeated sending of direct packets](https://github.com/meshcore-dev/MeshCore/pull/2670) | port branch `mu/pr-2670-ps18` | port of PR head `4dbec471`, see below |
 | PR #3595 | [nRF52: fix clock / uptime jump every 48.5 days](https://github.com/meshcore-dev/MeshCore/pull/3595) (author AkkerKid) | port branch `mu/pr-3595-ps18` | **new in mups18-4**, hand port, see [Changed behaviour](#changed-behaviour) |
 | Fixes from MeshCore `dev` | [meshcore-dev/MeshCore `dev`](https://github.com/meshcore-dev/MeshCore/tree/dev): `d6045b57` (#3950), `a751b4c3` (#3926), `d27a8bc1` (#3903), `e4f89eb9` ("sec patch"), `909cb38d` (#3835), `e296494d` (#3945, hand port) | branch `mu/upstream-fixes-ps18` | **new in mups18-4**, taken ahead of an official release, see [Changed behaviour](#changed-behaviour); merge conflict with PR #2834 resolved once, then automatic (rerere) |
-| Noise-floor fix | [IoTThinks PR #36](https://github.com/IoTThinks/MeshCore/pull/36) (Kernel-Error), so far only in IoTThinks `Dev-PS18` (`82be93f1`) | branch `mu/nf36-ps18` | **new in mups18-4**, taken ahead; removed again as soon as it is part of PowerSaving-v18 |
+| Noise-floor fix | [IoTThinks PR #36](https://github.com/IoTThinks/MeshCore/pull/36) (Kernel-Error), part of PowerSaving-v18 since mups18-5 | with the base | **new in mups18-4**, where it was taken ahead from IoTThinks `Dev-PS18` (`82be93f1`); the separate branch is no longer merged |
 | DMC packet filter | [Dutch-MeshCore `dmc-dev`](https://github.com/Dutch-MeshCore/MeshCore/tree/dmc-dev) (`e10bd6e3`) | port branch `mu/dmc-filter-ps18` | **repeater only, off by default and in dry-run mode** (after `filter on` it only counts until `filter dryrun off`), own fixes and defaults as in mups17; since mups18-5: advert limiter for 2048 origins, private watch channels, allow rules, minimum SNR; since mups18-4: hop limit per channel, group data (GRP_DATA) in the channel list, `filter path mode` (idea: [marcelverdult/meshcore_filter](https://github.com/marcelverdult/meshcore_filter)); new in mups18-5: hop filter `filter hop …` (taken over from the same project) |
 | Mesh clock sync | [Dutch-MeshCore `dmc-dev`](https://github.com/Dutch-MeshCore/MeshCore/tree/dmc-dev) (commit `88871376`, author ElektroVodka) | port branch `mu/dmc-filter-ps18` | **new in mups18-5**, repeater only, **off by default**, see [Mesh clock sync](#mesh-clock-sync) |
 | Airtime reserve for scoped floods | idea and design from [ACETyr/MeshCore](https://github.com/ACETyr/MeshCore) | port branch `mu/scoped-reserve-ps18` | same as mups17: **repeater only, off by default** |
@@ -219,13 +222,144 @@ apply to mups.
 
 Not taken over from `dmc-dev`: `dc.gate` / true TX duty window, the region fix for
 transport code 0, the companion receive filter, companion SNMP / OTA – they are
-outside the repeater packet filter. Also not taken over: battery gate, fleet jobs,
-`radio2`, Dutch's receive duty cycle / `cpu.freq` and the LoRa firmware update design.
+outside the repeater packet filter. Also not taken over: fleet jobs, `radio2`,
+`cpu.freq`, the LoRa firmware update design, and Dutch's battery gate and receive
+duty cycle – PowerSaving-v18 has its own commands for those two (`battery`,
+`radio.rxps`).
+
+**Private watch channels – think before you add one.** `filter watch add <name> <key>`
+stores the channel key on the repeater (`/filter_prefs`). No command shows the key,
+but every admin of the repeater can see the channel name and hash byte, can add
+sender and text rules for it and read their drop counters, and thereby learn
+something about its content. Whoever can install other firmware on the repeater
+(`start ota`) or has the device in hand must be assumed to be able to get the key.
+Add a private channel only to a repeater where you trust everyone with that access.
+
+### Path filters: which one for what
+
+Three commands look at the path of a flood packet. They answer different questions:
+
+| | `filter path` | `filter hop` | `filter hops` |
+|---|---|---|---|
+| Question | Is repeater X in the path? | Is repeater X (or the pair X, Y) at a certain **place** in the path? | **How far** has a packet of this type travelled? |
+| Example | `filter path add a1b2c3` | `filter hop add a1b2c3` | `filter hops 04 4` |
+| A rule names | 1–4 bytes of a key (2–8 hex digits) | one or two repeaters, at least 3 bytes each (6 hex digits) | a packet type and a number (0–64, 64 = no limit) |
+| Number of rules | 8 prefixes | 8 rules | one limit per packet type |
+| Place in the path | anywhere (mode `any`) or last entry (mode `last`) | `end` (default), `start`, `path` (pair anywhere) | – |
+| What a hit does | mode `any`: not forwarded, but marked as seen. Mode `last`: not taken in at all | not taken in at all | not forwarded (the repeater still processes it) |
+| Same message over another path | `any`: lost as a duplicate. `last`: accepted | accepted | lost as a duplicate |
+| Drop counters | `filter stats path` | `filter hop list` | `filter stats hops` |
+| Origin | Dutch-MeshCore; `path mode` is a mups addition (idea: marcelverdult) | marcelverdult/meshcore_filter | Dutch-MeshCore |
+
+All three only act on **flood** packets, only with `filter on`, and only count while
+`filter dryrun on`. Direct-routed packets are never dropped. Requests, responses,
+messages, logins and path returns to or from a contact in the repeater's ACL are
+exempt.
+
+#### Reading a path
+
+Each repeater appends its own ID to the path. The first entry is the repeater nearest
+to the sender, the **last entry is the neighbour your repeater heard the packet from**:
+
+```text
+sender -> C (0d0e0f) -> B (d4e5f6) -> A (a1b2c3) -> your repeater
+path:     0d0e0f,       d4e5f6,       a1b2c3
+          ^ start                     ^ end
+```
+
+The keys here and below are made up. Take the real ones from the contact details in
+your app (or from `neighbors` for repeaters heard directly).
+
+The **sender** of a flood decides whether each entry has 1, 2 or 3 bytes. This matters:
+
+| Rule | 3-byte path | 2-byte path | 1-byte path |
+|---|---|---|---|
+| `filter path add a1b2c3` | hits A | never hits | never hits |
+| `filter path add a1` | hits A **and every other repeater starting with `a1`** | same | same |
+| `filter hop add a1b2c3` | hits A | compares `a1b2` | compares `a1` (hits others starting with `a1` too) |
+
+#### Examples
+
+**1. One neighbour keeps feeding unwanted floods into your area**, but you also hear
+the rest of the mesh through other repeaters:
+
+```text
+filter hop add a1b2c3
+```
+
+Floods heard from A are ignored. The same message arriving through another neighbour
+is still received and forwarded. This is usually the right tool for a neighbour. The
+similar `filter path mode last` + `filter path add a1b2c3` only catches packets with
+3-byte paths.
+
+**2. Nothing that went through one repeater shall be forwarded**, wherever it is in
+the path:
+
+```text
+filter path mode any
+filter path add a1b2c3
+```
+
+With a 3-byte prefix this only catches 3-byte floods. `filter path add a1` catches all
+path sizes, but also every other repeater whose key starts with `a1`. `filter hop`
+cannot do this for a single repeater (`path` needs two).
+
+**3. Floods that enter the mesh at one repeater** (C is the first one that relayed them):
+
+```text
+filter hop add start 0d0e0f
+```
+
+**4. Only the connection from B to A** shall be cut, because B is fine on other routes.
+The first value is the one nearer to the sender:
+
+```text
+filter hop add d4e5f6,a1b2c3          floods you hear from A which A got from B
+filter hop add path d4e5f6,a1b2c3     floods that went B -> A anywhere on their way
+```
+
+**5. Adverts from far away shall not be repeated:**
+
+```text
+filter hops 04 4
+```
+
+Adverts (type `04`) are forwarded only while they have made fewer than 4 hops. This
+is independent of which repeaters they passed. The general `flood.max…` settings of
+MeshCore are checked first.
+
+#### Try it first
+
+The filter of a new install is off and in dry-run. For a configured repeater:
+
+```text
+filter dryrun on            nothing is dropped now - by ANY filter rule, not only the new one
+filter hop add a1b2c3
+filter hop list             wait a while, then look at the counters (1/2/3-byte paths)
+filter dryrun off           drop for real
+filter hop del a1b2c3       remove the rule again if it hits the wrong traffic
+```
+
+#### Pitfalls
+
+- `filter hop` (rules about repeaters) and `filter hops` (distance per type) differ
+  by one letter.
+- `filter hop clear` removes **all** hop rules, `filter reset` resets the whole filter.
+- `filter hop del` needs the same place and the same number of repeaters as the rule
+  (`filter hop del start 0d0e0f`).
+- `start` and `path` rules rely on entries a sender can forge or avoid. Only the last
+  entry is added by the neighbour you actually heard.
+- A rule on your only link to a part of the mesh cuts off the floods from there,
+  which can include logins and path discovery (unless exempt through the ACL).
+  Direct-routed packets are not affected.
+- Two rules on neighbouring repeaters can remove every route for some packets. Add
+  one rule at a time and watch the counters.
 
 ### Mesh clock sync
 
 Taken over from Dutch-MeshCore (`88871376`, author ElektroVodka). A repeater
-without GPS, NTP or a battery-backed clock starts with a date in 2024; `filter age`
+without GPS, NTP or a battery-backed clock starts after a power loss with a fixed
+date in the past (1 March 2026 on nRF52 and ESP32); `filter age`
 and the malformed timestamp check stay inactive until the clock is set. With
 `clock mesh on` the repeater sets such an unset clock from the timestamps of the
 signed adverts it hears. **Off by default.**
@@ -238,11 +372,47 @@ signed adverts it hears. **Off by default.**
 | `clock mesh window <10-3600>` | agreement window in seconds (default `300`) |
 | `clock mesh timeout <10-1440>` | minutes after which a sample is dropped (default `360`) |
 
+**What it needs:** no support from others – ordinary signed adverts of any node count
+(not shared contacts), one per node. At least `quorum` different nodes must agree
+within the window, and they must be the majority of those collected.
+
+**Reading the status:**
+
+```text
+> on, waiting, src 2/5 w300s t360m, last never, now 00:05 1/3/2026 UTC
+> on, synced, src 16/5 w300s t360m, last 05:05 5/12/2026 +278d22h, now 10:11 5/12/2026 UTC
+> on, standby (clock already set), now ...
+```
+
+`src` is the number of nodes collected so far / needed (at most 16 are kept; the
+collection is emptied after setting or checking the clock). After a first sync the
+clock is checked every 6 hours and corrected for drift (30 s to 10 min). `last` is
+the time of the last sync **or check**; the step behind it is the last real
+correction, which may be much older. `standby` means the clock was set by someone
+else and is left alone.
+
 A clock already set at boot, by an admin (`time`, `clock sync`) or by GPS is not
 touched. Anyone can sign adverts with any timestamp, so the result is a plausible
 time, not an authoritative one. Difference to Dutch-MeshCore: GPS only takes over
 if it has a valid fix at the moment of the check (once a minute). Details:
 [`docs/cli_commands.md`](docs/cli_commands.md).
+
+### Credits
+
+mups is mostly the work of others:
+
+| From | What |
+|---|---|
+| [MeshCore](https://github.com/meshcore-dev/MeshCore) | the firmware itself |
+| [IoTThinks](https://github.com/IoTThinks/MeshCore) | PowerSaving-v18, the base |
+| [Dutch-MeshCore](https://github.com/Dutch-MeshCore/MeshCore) | the DMC packet filter |
+| ElektroVodka (Dutch-MeshCore) | mesh clock sync (`clock mesh`) |
+| [marcelverdult](https://github.com/marcelverdult/meshcore_filter) (MIT) | the hop filter (`filter hop`); the ideas for `filter path mode` and the hop limit per channel |
+| [PR #2670](https://github.com/meshcore-dev/MeshCore/pull/2670), Florian Sager (usrflo) | repeated sending of direct packets |
+| [PR #3595](https://github.com/meshcore-dev/MeshCore/pull/3595), AkkerKid | nRF52 clock / uptime fix |
+| [ACETyr](https://github.com/ACETyr/MeshCore) | idea and design of the airtime reserve for scoped floods |
+
+The authors of the other pull requests are listed with the links in the table above.
 
 ### Airtime reserve for scoped floods
 
