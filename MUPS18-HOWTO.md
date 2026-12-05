@@ -129,7 +129,7 @@ git switch mups18
   (nicht nach iCloud spiegeln), `--verbose` (Compilerausgabe anzeigen).
 - Die Compilerausgabe steht in `~/meshcore/build-logs/<Version>/<Modell>.log`; gespiegelt wird einmal am Ende.
 - Exit-Status: 0 = ok, 1 = Fehler, 2 = falscher Aufruf.
-- `MC_FIRMWARE_BASE=<Ordner>` legt die Dateien in einen anderen Ordner (Testbuilds), zusammen mit `--no-sync` verwenden.
+- `--out=<absoluter Ordner>` legt die Dateien in einen anderen Ordner (Testbuilds) und spiegelt nicht.
 
 Am Ende von `build-mups18.sh` erscheint ggf. ein **HINWEIS**, wenn sich ein portierter PR (#2670) oder die DMC-Filterdateien (`TRACKED`) geändert haben → [Abschnitt 8](#8-portierte-teile-aktualisieren).
 
