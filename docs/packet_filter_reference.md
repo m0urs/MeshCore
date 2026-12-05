@@ -224,7 +224,11 @@ filter hops 05 16
 
 The drops this limit caused are reported by `filter stats hops`.
 
-Default limits:
+**mups defaults** (new install / `filter reset`) differ from the table below:
+REQ, RESPONSE and ANON_REQ are limited to **5** hops, all other types have no
+filter hop limit (value `64`; `flood.max` applies).
+
+Default limits (Dutch-MeshCore):
 
 | Packet Type | Max Hops |
 | ----------- | -------- |
