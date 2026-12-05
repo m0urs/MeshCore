@@ -256,6 +256,31 @@ All three only act on **flood** packets, only with `filter on`, and only count w
 messages, logins and path returns to or from a contact in the repeater's ACL are
 exempt.
 
+#### Which one to use
+
+| You want to | Use |
+|---|---|
+| ignore a **neighbour** | `filter hop add <A>` |
+| ignore floods that **start** at a repeater, or that passed a **pair** of repeaters | `filter hop add start …` / `filter hop add [path] <A>,<B>` |
+| not forward anything that passed **one repeater, wherever** it is in the path | `filter path add <hex>` (mode `any`) |
+| block by a **1 or 2 byte** ID, or hit **only** paths wide enough for the whole prefix | `filter path add <hex>` (mode `any`) |
+| limit **how far** packets of a type travel | `filter hops <type> <n>` |
+
+**`filter path mode last` is not needed for new rules.** `filter hop add <A>` does the
+same job, and also catches 1 and 2 byte paths. The mode stays for setups made with
+`mups18-4`. It applies to **all** `filter path` rules at once.
+
+To move a 3-byte rule from `mode last` to the hop filter:
+
+```text
+filter hop add a1b2c3
+filter path remove a1b2c3
+```
+
+Note that the new rule also hits shorter paths (see the table below). Switch back with
+`filter path mode any` only when the remaining `filter path` rules may match
+**anywhere** in a path, because from then on they block more than before.
+
 #### Reading a path
 
 Each repeater appends its own ID to the path. The first entry is the repeater nearest
@@ -288,9 +313,7 @@ filter hop add a1b2c3
 ```
 
 Floods heard from A are ignored. The same message arriving through another neighbour
-is still received and forwarded. This is usually the right tool for a neighbour. The
-similar `filter path mode last` + `filter path add a1b2c3` only catches packets with
-3-byte paths.
+is still received and forwarded.
 
 **2. Nothing that went through one repeater shall be forwarded**, wherever it is in
 the path:
