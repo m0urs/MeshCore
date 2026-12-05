@@ -136,6 +136,13 @@ stored filter settings keeps its list; add the new entry there with `filter chan
 **5** hops (6 in mups18-1); all other packet types have no filter hop limit (`flood.max` applies). The filter
 stays off and in dry-run until you switch it on.
 
+**Other filter defaults (new install / `filter reset`):** advert window `filter advert` **120** hours (new in
+mups18-5, before: 24), message age `filter age` **30** minutes, malformed scan **on**, no rate limits, minimum
+path hash size 1, no minimum SNR. The full list is in
+[`docs/packet_filter_reference.md`](docs/packet_filter_reference.md#mups-default-configuration). A repeater with
+stored filter settings keeps its window; set it there with `filter advert 120`. With 120 hours a changed advert
+(new name or position) of a node that already passed is not forwarded again until its window has run out.
+
 **What the hop limit for 00, 01 and 07 affects.** These types are what the app sends as flood whenever no
 path is known: path discovery (always a flooded `REQ` with a telemetry request), status, telemetry and other
 requests (`REQ`), and the login (`ANON_REQ`). This applies to every contact, not only to repeaters. With the
@@ -242,7 +249,7 @@ Three commands look at the path of a flood packet. They answer different questio
 | | `filter path` | `filter hop` | `filter hops` |
 |---|---|---|---|
 | Question | Is repeater X in the path? | Is repeater X (or the pair X, Y) at a certain **place** in the path? | **How far** has a packet of this type travelled? |
-| Example | `filter path add a1b2c3` | `filter hop add a1b2c3` | `filter hops 04 4` |
+| Example | `filter path add a1b2c3` | `filter hop add a1b2c3` | `filter hops 00 5` |
 | A rule names | 1–4 bytes of a key (2–8 hex digits) | one or two repeaters, at least 3 bytes each (6 hex digits) | a packet type and a number (0–64, 64 = no limit) |
 | Number of rules | 8 prefixes | 8 rules | one limit per packet type |
 | Place in the path | anywhere (mode `any`) or last entry (mode `last`) | `end` (default), `start`, `path` (pair anywhere) | – |
@@ -341,15 +348,16 @@ filter hop add d4e5f6,a1b2c3          floods you hear from A which A got from B
 filter hop add path d4e5f6,a1b2c3     floods that went B -> A anywhere on their way
 ```
 
-**5. Adverts from far away shall not be repeated:**
+**5. Requests from far away shall not be repeated** (this is the mups default):
 
 ```text
-filter hops 04 4
+filter hops 00 5
 ```
 
-Adverts (type `04`) are forwarded only while they have made fewer than 4 hops. This
+Requests (type `00`) are forwarded only while they have made fewer than 5 hops. This
 is independent of which repeaters they passed. The general `flood.max…` settings of
-MeshCore are checked first.
+MeshCore are checked first, so for adverts the mups default `flood.max.advert 3`
+already is the tighter limit.
 
 #### Try it first
 
