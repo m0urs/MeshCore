@@ -494,7 +494,13 @@ filter path mode last
 | `any` (default) | every entry of the path | when the packet is about to be forwarded, after it was marked as seen |
 | `last` | only the **last** path entry, i.e. the neighbour this repeater heard the packet from | when the packet arrives, **before** it is marked as seen |
 
-Use `last` to cut off one neighbour (for example a repeater that feeds floods
+> **For new rules about a neighbour use the [Hop filter](#hop-filter-mups):**
+> `filter hop add <A>` does the same as mode `last`, and also catches paths with
+> 1 and 2 byte entries. Mode `last` stays for existing setups. Use `filter path`
+> (mode `any`) to stop forwarding everything that passed a repeater **anywhere**
+> in the path, which the hop filter cannot do for a single repeater.
+
+Mode `last` cuts off one neighbour (for example a repeater that feeds floods
 from another area into the local mesh) without losing traffic that also reaches
 you another way:
 
