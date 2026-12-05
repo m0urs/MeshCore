@@ -1,0 +1,205 @@
+#pragma once
+
+#include "Mesh.h"
+
+#include <helpers/AdvertDataHelpers.h>
+#include <helpers/ClientACL.h>
+#include <helpers/TxtDataHelpers.h>
+
+#include "AdvertLimiter.h"
+#include "ChannelKey.h"
+#include "FilterStats.h"
+#include "Limiter.h"
+#include "MessageAge.h"
+#include "MessageContent.h"
+#include "PathBlock.h"
+#include "SenderRules.h"
+
+#define FILTER_PREFS_FILE    "/filter_prefs"
+
+// Size of the `reply` buffer every CLI command writes into, both over serial
+// (main.cpp) and over the mesh (MyMesh.cpp).
+#define FILTER_REPLY_SIZE    160
+
+static const uint8_t PUBLIC_CHANNEL_SECRET[PUB_KEY_SIZE] = { 0x8B, 0x33, 0x87, 0xE9, 0xC5, 0xCD, 0xEA, 0x6A,
+                                                             0xC9, 0xE5, 0xED, 0xBA, 0xA1, 0x15, 0xCD, 0x72,
+                                                             0,    0,    0,    0,    0,    0,    0,    0,
+                                                             0,    0,    0,    0,    0,    0,    0,    0 };
+static const uint8_t PUBLIC_CHANNEL_HASH = 0x11;
+
+struct FilterChannel {
+  mesh::GroupChannel channel;
+  char name[32];
+
+  FilterChannel() {
+    name[0] = '\0';
+    memset(channel.hash, 0, sizeof(channel.hash));
+    memset(channel.secret, 0, sizeof(channel.secret));
+  }
+};
+
+struct FilterPrefs {
+  uint8_t filter_enabled = false;
+  PayloadPrefs payload_prefs[PAYLOAD_TYPE_COUNT] = {
+    [PAYLOAD_TYPE_REQ] = { .hops_max = 8, .rate_limit = 5, .rate_secs = 60 },
+    [PAYLOAD_TYPE_RESPONSE] = { .hops_max = 8, .rate_limit = 5, .rate_secs = 60 },
+    [PAYLOAD_TYPE_TXT_MSG] = { .hops_max = 8, .rate_limit = 20, .rate_secs = 60 },
+    [PAYLOAD_TYPE_ACK] = { .hops_max = 8, .rate_limit = 5, .rate_secs = 60 },
+    [PAYLOAD_TYPE_ADVERT] = { .hops_max = 8, .rate_limit = 10, .rate_secs = 60 },
+    [PAYLOAD_TYPE_GRP_TXT] = { .hops_max = 32, .rate_limit = 20, .rate_secs = 60 },
+    [PAYLOAD_TYPE_GRP_DATA] = { .hops_max = 8, .rate_limit = 5, .rate_secs = 60 },
+    [PAYLOAD_TYPE_ANON_REQ] = { .hops_max = 8, .rate_limit = 5, .rate_secs = 60 },
+    [PAYLOAD_TYPE_PATH] = { .hops_max = 8, .rate_limit = 5, .rate_secs = 60 },
+    [PAYLOAD_TYPE_TRACE] = { .hops_max = 8, .rate_limit = 5, .rate_secs = 60 },
+    [PAYLOAD_TYPE_MULTIPART] = { .hops_max = 8, .rate_limit = 5, .rate_secs = 60 },
+    [PAYLOAD_TYPE_CONTROL] = { .hops_max = 8, .rate_limit = 5, .rate_secs = 60 },
+  };
+  FilterChannel filter_channels[FILTER_CHANNEL_COUNT];
+  uint8_t minimal_hash_bytes = 1;
+  uint8_t filter_malformed = false;
+  // Appended at the end of the struct so older /filter_prefs files (which lack
+  // these bytes) still load: a short read leaves them at 0 = soft cutoff off.
+  uint16_t soft_limit[PAYLOAD_TYPE_COUNT] = {};
+  // Likewise appended, in this order; load() defaults each one a shorter file
+  // did not cover.
+  uint16_t advert_hours = 0;                       // per-origin advert window, 0 = off
+  uint8_t dryrun = false;                          // count drops but still forward
+  PathPrefix path_block[FILTER_PATH_COUNT] = {};   // blocked path-ID prefixes
+  SenderRule sender_rules[FILTER_RULE_COUNT] = {};  // group-text sender rules (ordered)
+  TextRule text_rules[FILTER_RULE_COUNT] = {};      // group-text text rules (ordered)
+  FilterChannel watch_channels[FILTER_WATCH_COUNT]; // channels decrypted for the rules, besides Public
+  uint16_t age_mins = 0;                           // drop group text older than this, 0 = off
+  // Per filter_channels slot: 1 = match on the channel hash byte alone, 0 = the
+  // MAC must also check out under the channel's key. Files without this field
+  // load as 0, so existing entries no longer drop the ~1 in 256 other channels
+  // that share their hash byte.
+  uint8_t channel_hash_only[FILTER_CHANNEL_COUNT] = {};
+  // Per watch_channels slot: 0 = the key is derived from the #name, 16 or 32 =
+  // a private channel whose PSK of that length is kept in channel.secret.
+  uint8_t watch_keylen[FILTER_WATCH_COUNT] = {};
+  AllowRule allow_rules[FILTER_ALLOW_COUNT] = {};   // senders the sender/text rules let through
+  int8_t snr_min = FILTER_SNR_OFF;                  // quarter dB; flood packets heard below are not relayed
+};
+
+#include "FilterDefaultsMups.h"   // mups
+#define FILTER_MUPS_WITH_FS
+#include "FilterMupsExt.h"         // mups: channel hop limits, path mode "last" (own file /filter_mups)
+#include "HopFilter.h"             // mups: "filter hop ..." rules (own file /hopfilter, see FilterHopMups.cpp)
+
+class Filter {
+  ClientACL *_acl;
+  mesh::RTCClock *_rtc;
+  FilterPrefs _prefs;
+  Limiter _limiters[PAYLOAD_TYPE_COUNT];
+  AdvertLimiter _advert;
+  uint32_t _sender_last[FILTER_RULE_COUNT];   // throttle state per sender rule (millis, 0 = never)
+  uint32_t _text_last[FILTER_RULE_COUNT];     // throttle state per text rule
+  mesh::Radio *_radio;   // optional: airtime estimate for the saved-airtime stat
+  Counters _cnt;
+  uint32_t _rng_state;
+  FilterMupsExt _mups;   // mups: extension settings, stored in /filter_mups
+  HopFilter _hop;        // mups: hop filter rules, stored in /hopfilter
+
+  // mups: slot of the listed channel that drops this group packet, -1 if none does
+  int blockedChannelSlot(const mesh::Packet *packet) const;
+
+  // Every drop funnels through here so dry-run and the airtime estimate apply
+  // to every reason alike. Returns the forwarding verdict.
+  bool drop(const mesh::Packet *packet);
+
+  // Consumes one slot of this payload type's rate budget; true when over it.
+  bool overRateLimit(uint8_t type);
+
+  // Rebuild the per-type rate limiters from _prefs. Every path that replaces
+  // the prefs (defaults, reset, load) must end here, or the limiters keep
+  // enforcing whatever they held before (all-zero = no limit at all).
+  void initLimiters() {
+    for (uint8_t i = 0; i < PAYLOAD_TYPE_COUNT; ++i) {
+      _limiters[i].init(_prefs.payload_prefs[i].rate_limit, _prefs.payload_prefs[i].rate_secs, _prefs.soft_limit[i]);
+    }
+  }
+
+  // xorshift32: cheap, dependency-free source of a random byte for the soft
+  // cutoff. State is never allowed to reach 0 (that would freeze the sequence).
+  uint8_t nextRandom() {
+    uint32_t x = _rng_state;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    _rng_state = x ? x : 0xA5A5F00D;
+    return (uint8_t)(_rng_state >> 24);
+  }
+
+public:
+  enum ResponseType {
+      HOPS,
+      RATE
+  };
+
+  Filter(ClientACL &acl, mesh::RTCClock &rtc) : _acl(&acl), _rtc(&rtc), _radio(nullptr), _rng_state(0xA5A5F00D) {
+    memset(_sender_last, 0, sizeof(_sender_last));
+    memset(_text_last, 0, sizeof(_text_last));
+    mupsFilterDefaults(_prefs);   // mups: own defaults for a new install
+    applyPrefs();                 // mups: load() does this only when /filter_prefs exists
+  }
+  // mups: bring the rate limiters and the advert window in line with _prefs
+  // (initLimiters() is the Dutch-MeshCore function, the advert window is a mups addition)
+  void applyPrefs() {
+    initLimiters();
+    _advert.setWindowHours(_prefs.advert_hours);
+  }
+  void setRadio(mesh::Radio *radio) { _radio = radio; }
+  void resetPrefs(void) {
+    _prefs = FilterPrefs();
+    mupsFilterDefaults(_prefs);   // mups
+    _advert.setWindowHours(0);
+    _advert.clear();
+    memset(_sender_last, 0, sizeof(_sender_last));
+    memset(_text_last, 0, sizeof(_text_last));
+    applyPrefs();                 // mups: limiters kept the old limits until reboot (Dutch initLimiters + advert window)
+    _mups.reset();                // mups: extension settings back to their defaults too
+    _hop.factory();               // mups: empty hop filter list ('filter reset' saves it)
+    applyMupsChannelDefaults();   // mups: default channel list (FilterDefaultsMups.h)
+  }
+  void resetStats(void) { _cnt.reset(); _hop.resetCounters(); }   // mups: hop rule counters too
+  // mups: hop filter (FilterHopMups.cpp)
+  int hopRuleSlot(const mesh::Packet *packet);                 // before markSeen; -1 = no rule applies
+  bool dropHopRule(const mesh::Packet *packet, int rule);      // count it, verdict (dry-run aware)
+  void loadHopRules(FILESYSTEM *fs);
+  bool saveHopRules(FILESYSTEM *fs) const;
+  bool hopCommand(FILESYSTEM *fs, const char *command, char *reply, const uint8_t *self_key,
+                  HpNeighbourFn next, void *ctx);              // false if not a "filter hop" command
+  bool allowPacketForward(const mesh::Packet *packet);
+  int lastHopSlot(const mesh::Packet *packet);                 // mups: path mode "last", before markSeen
+  bool dropLastHop(const mesh::Packet *packet, int slot);      // mups: count it, verdict (dry-run aware)
+  bool hasPriority(const mesh::Packet *packet);
+  static bool srcHash(const mesh::Packet *packet, uint8_t *out);
+  static bool channelKeyMatch(const mesh::Packet *packet, const uint8_t *secret);
+  void handleCommand(FILESYSTEM *fs, char *command, char *reply);
+  void formatResponse(char *reply, ResponseType rtype);
+  bool addChannel(const char *name, bool hash_only = false);
+  int addChannelMups(const char *name, bool hash_only, uint8_t hops, bool *updated);   // mups: add or update, with hop limit
+  void applyMupsChannelDefaults();   // mups: channel list of a new install / 'filter reset'
+  bool removeChannel(const char *name);
+  static bool getChannelHash(const char *name, mesh::GroupChannel *gc);
+  void listChannelNames(char *out_buf, size_t out_size, bool with_counts = false);
+  bool addPath(const char *hex, char *formatted);
+  bool removePath(const char *hex, char *formatted);
+  bool addSenderRule(const char *name, uint16_t secs, uint8_t prob);
+  bool removeSenderRule(const char *name);
+  bool addTextRule(const char *text, uint16_t secs, uint8_t prob);
+  bool removeTextRule(const char *text);
+  bool addWatch(const char *name, const uint8_t *key = nullptr, int key_len = 0);
+  bool removeWatch(const char *name);
+  void listWatchNames(char *out_buf, size_t out_size);
+  bool resolveChannel(const char *name, uint8_t *hash) const;
+  bool addAllow(const char *sender, const char *channel);
+  bool removeAllow(const char *sender, const char *channel);
+  void listAllow(char *out_buf, size_t out_size, bool with_counts);
+  bool hasContentRules(void) const;
+  const uint8_t *watchedSecret(uint8_t channel_hash) const;
+  bool validMessageContent(const uint8_t *data, uint8_t len, uint8_t *reason);
+  static bool isValidUTF8(const uint8_t *data, uint8_t len);
+  bool load(FILESYSTEM *fs);
+  bool save(FILESYSTEM *fs) const;
+};

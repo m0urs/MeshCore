@@ -36,7 +36,10 @@
 #include <helpers/TxtDataHelpers.h>
 #include <helpers/RegionMap.h>
 #include <helpers/RoutingPolicy.h>
+#include <helpers/MeshClock.h>
+#include <helpers/MeshClockUptime.h>   // mups
 #include "RateLimiter.h"
+#include "Filter.h"
 
 // PowerSaving variant
 // Packet filter engine: -D PACKET_FILTER=1 to enable, -D PACKET_FILTER=0 (or undefined) to leave it out
@@ -108,6 +111,9 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   unsigned long pending_discover_until;
   bool region_load_active;
   unsigned long dirty_contacts_expiry;
+  Filter _filter;
+  MeshClock _mesh_clock;              // mesh clock sync: UTC from signed advert timestamps (opt-in)
+  unsigned long next_mesh_clock_check;
 #if MAX_NEIGHBOURS
   NeighbourInfo neighbours[MAX_NEIGHBOURS];
 #endif
@@ -146,6 +152,9 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   bool isForwardDisabled() const { return _prefs.disable_fwd || batt_fwd_suspended; }
   void checkBattForwarding();
   void handleBatteryCmd(const char* args, char* reply);
+  void applyMeshClockPrefs();
+  void checkMeshClock();
+  void handleMeshClockCommand(const char* args, char* reply);
 
 protected:
   float getAirtimeBudgetFactor() const override {
@@ -153,6 +162,8 @@ protected:
   }
 
   bool allowPacketForward(const mesh::Packet* packet) override;
+  bool filterRecvFloodPacket(mesh::Packet* packet) override;   // mups: filter path mode "last", filter hop
+  static bool hopFilterNeighbour(void* ctx, uint16_t i, const uint8_t** key);   // mups: for "filter hop add"
   const char* getLogDateTime() override;
   void logRxRaw(float snr, float rssi, const uint8_t raw[], int len) override;
 
