@@ -110,7 +110,26 @@ git switch mups18
 - Ohne Tag auf dem Commit heißt die Firmware `v1.18.0.dev-<hash>` (Testbuild).
 - Mit Tag `mups18-N` auf dem Commit heißt sie `v1.18.0.mupsN` (Release).
 - `mc-build.sh` bricht ab, wenn nicht `mups17` oder `mups18` ausgecheckt ist oder es uncommittete Änderungen gibt (Liste `BUILD_BRANCHES` im Skript).
-- `mc-build.sh` ist ein **interaktives Menü** (Auswahl per Zahl), kein Aufruf mit Parametern.
+- `mc-build.sh` ohne Argumente ist ein **interaktives Menü** (Auswahl per Zahl). Mit Argumenten läuft es ohne jede
+  Rückfrage (siehe unten).
+
+### `mc-build.sh` per Kommandozeile
+
+| Aufruf | Wirkung |
+|---|---|
+| `~/meshcore/mc-build.sh help` | alle Befehle und Optionen |
+| `~/meshcore/mc-build.sh list` | Modelle und Gruppen |
+| `~/meshcore/mc-build.sh build all` | alle Modelle bauen (auch `repeaters`, `roomservers`, `companions` oder Modellnamen, mehrere möglich) |
+| `~/meshcore/mc-build.sh verify` | alle Dateien der aktuellen Version vorhanden und neuer als Tag/Commit, WLAN-Image nur mit Platzhaltern |
+| `~/meshcore/mc-build.sh cleanup` | alte DEV-/RC-Builds nur auflisten; mit `--yes` löschen |
+| `~/meshcore/mc-build.sh flasher` | lokalen Flasher aktualisieren; mit `--download` vorher Originale holen |
+
+- Optionen von `build`: `--upload` (an das GitHub-Release des Tags anhängen), `--overwrite` (vorhandene Dateien einer
+  getaggten Version ersetzen; ohne die Option Abbruch), `--keep-going` (nach einem Fehler weiterbauen), `--no-sync`
+  (nicht nach iCloud spiegeln), `--verbose` (Compilerausgabe anzeigen).
+- Die Compilerausgabe steht in `~/meshcore/build-logs/<Version>/<Modell>.log`; gespiegelt wird einmal am Ende.
+- Exit-Status: 0 = ok, 1 = Fehler, 2 = falscher Aufruf.
+- `MC_FIRMWARE_BASE=<Ordner>` legt die Dateien in einen anderen Ordner (Testbuilds), zusammen mit `--no-sync` verwenden.
 
 Am Ende von `build-mups18.sh` erscheint ggf. ein **HINWEIS**, wenn sich ein portierter PR (#2670) oder die DMC-Filterdateien (`TRACKED`) geändert haben → [Abschnitt 8](#8-portierte-teile-aktualisieren).
 
