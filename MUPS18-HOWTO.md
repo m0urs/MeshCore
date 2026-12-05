@@ -2,6 +2,11 @@
 
 Kurzanleitungen für alle wiederkehrenden Aufgaben. Inhalt der Firmware
 (PRs, Befehle, Voreinstellungen): siehe [`MUPS18.md`](MUPS18.md).
+Die Nutzer-Doku ist aufgeteilt (**neu ab mups18-5**): [`MUPS18.md`](MUPS18.md) (Überblick, Voreinstellungen,
+Release-Historie), [`MUPS18-COMMANDS.md`](MUPS18-COMMANDS.md) (zusätzliche und geänderte CLI-Befehle),
+[`MUPS18-DIAGNOSTICS.md`](MUPS18-DIAGNOSTICS.md) (Empfangsfehler, Kanalzugriff, Resends) – alle auf
+`mu/mups18-own` – und [`docs/packet_filter_reference.md`](docs/packet_filter_reference.md) (alle Filterbefehle,
+auf `mu/dmc-filter-ps18`).
 
 Dieses Handbuch ist aus dem mups17-Handbuch abgeleitet. Stellen, die sich gegenüber mups17
 geändert haben, sind im Text als **„neu in 18“** oder **„anders als bei mups17“** markiert.
@@ -35,11 +40,11 @@ als **„(aus dem Code, nicht am Gerät getestet)“** dabei.
 | Branch | Inhalt | Wer ändert |
 |---|---|---|
 | `mups18` | **Fertige Firmware.** Wird von `build-mups18.sh` bei jedem Lauf **neu gebaut** und per Force-Push überschrieben. | nur das Skript – **nie direkt committen** |
-| `mu/mups18-own` | Eigene Änderungen: Voreinstellungen (inkl. Companion-CAD), `MUPS18.md`, dieses Handbuch. **Anders als bei mups17:** keine eigene Rescue-CLI und kein eigenes WLAN mehr – das kommt jetzt aus v1.18.0 | du |
+| `mu/mups18-own` | Eigene Änderungen: Voreinstellungen (inkl. Companion-CAD), `MUPS18*.md` (Nutzer-Doku), dieses Handbuch. **Anders als bei mups17:** keine eigene Rescue-CLI und kein eigenes WLAN mehr – das kommt jetzt aus v1.18.0 | du |
 | `mu/pr-2670-ps18` | Port von PR #2670 (Repeated Sending) auf PowerSaving-v18 / v1.18.0 | du (bei PR-Updates) |
 | `mu/pr-3595-ps18` | Hand-Port von PR #3595 (nRF52 Uhr/Uptime-Sprung alle 48,5 Tage), Persistenz-Block von PowerSaving bleibt (**neu ab mups18-4**) | du (bei PR-Updates) |
 | `mu/upstream-fixes-ps18` | Fixes aus MeshCore `dev`, vorab übernommen: `d6045b57`, `a751b4c3`, `d27a8bc1`, `e4f89eb9` (sec patch), `909cb38d`, Hand-Port `e296494d` (**neu ab mups18-4**) | du – entfernen, sobald in der Basis |
-| `mu/dmc-filter-ps18` | Port des Dutch-MeshCore-Paketfilters (Stand `d405b797`, mups18-4: `7df3767c`, mups18-1: `ecfb2d41`) samt eigenen Änderungen | du (bei Filter-Updates) |
+| `mu/dmc-filter-ps18` | Port des Dutch-MeshCore-Paketfilters (Stand `e10bd6e3`, mups18-4: `7df3767c`, mups18-1: `ecfb2d41`) samt eigenen Änderungen | du (bei Filter-Updates) |
 | `mu/scoped-reserve-ps18` | Eigene Sendezeit-Reserve für Scoped Floods (`fwd.scoped.reserve`) | du |
 | `mups17`, `mu/*-ps17` | alte Linie (letztes Release `mups17-3`, v1.17.1) – nicht mehr pflegen | – |
 | `ufo6`, `ufo7`, `ufo8` | alte Firmware-Stände | – |
