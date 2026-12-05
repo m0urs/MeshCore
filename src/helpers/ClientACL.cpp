@@ -97,7 +97,7 @@ ClientInfo* ClientACL::getClient(const uint8_t* pubkey, int key_len) {
 
 ClientInfo* ClientACL::putClient(const mesh::Identity& id, uint8_t init_perms) {
   uint32_t min_time = 0xFFFFFFFF;
-  ClientInfo* oldest = &clients[MAX_CLIENTS - 1];
+  ClientInfo* oldest = NULL;
   for (int i = 0; i < num_clients; i++) {
     if (id.matches(clients[i].id)) return &clients[i];  // already known
     if (!clients[i].isAdmin() && clients[i].last_activity < min_time) {
@@ -110,6 +110,7 @@ ClientInfo* ClientACL::putClient(const mesh::Identity& id, uint8_t init_perms) {
   if (num_clients < MAX_CLIENTS) {
     c = &clients[num_clients++];
   } else {
+    if (oldest == NULL) return NULL; // every entry is an admin, so don't evict
     c = oldest;  // evict least active contact
   }
   memset(c, 0, sizeof(*c));
@@ -137,6 +138,7 @@ bool ClientACL::applyPermissions(const mesh::LocalIdentity& self_id, const uint8
 
     mesh::Identity id(pubkey);
     c = putClient(id, 0);
+    if (c == NULL) return false; // couldn't put client
 
     c->permissions = perms;  // update their permissions
     self_id.calcSharedSecret(c->shared_secret, pubkey);
