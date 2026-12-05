@@ -20,9 +20,23 @@ A **dry-run** mode counts every drop but still forwards, so a setting can be
 sized before it is enforced. Every drop also adds the packet's estimated
 time-on-air to a **saved airtime** counter.
 
-The filter is **disabled by default**, and **dry-run is on**: after `filter on`
-it only counts until `filter dryrun off`. All defaults are listed under
+The filter is **disabled by default**. All defaults are listed under
 [mups default configuration](#mups-default-configuration).
+
+> ## ⚠️ Dry-run is ON by default
+>
+> After `filter on` the repeater **only counts and drops nothing** until you enter
+> `filter dryrun off`. Repeaters with stored filter settings keep their own setting
+> (settings written by firmware without dry-run load with dry-run **off**):
+> check with `filter dryrun`.
+
+This is the filter of [Dutch-MeshCore](https://github.com/Dutch-MeshCore/MeshCore)
+(`dmc-dev`, state `e10bd6e3`) with additions of mups, marked "(mups)". The
+`filter path mode` and the hop limit per channel follow ideas of
+[marcelverdult/meshcore_filter](https://github.com/marcelverdult/meshcore_filter);
+the hop filter is taken over from that project. The packet filter of PowerSaving-v18
+is switched off in mups (both use the command `filter`), so `docs/packet_filter.md`
+and `docs/packet_filter_builder.html` do **not** apply.
 
 Direct-routed packets bypass the filter. Priority packets involving known ACL contacts are also exempt.
 
@@ -104,6 +118,13 @@ Enable filtering:
 filter on
 > Filter: on
 ```
+
+> ## ⚠️ Dry-run is ON by default
+>
+> After `filter on` the repeater **only counts and drops nothing** until you enter
+> `filter dryrun off`. Repeaters with stored filter settings keep their own setting
+> (settings written by firmware without dry-run load with dry-run **off**):
+> check with `filter dryrun`.
 
 Disable filtering:
 
@@ -246,6 +267,19 @@ mups default limits (new install / `filter reset`):
 | 09 | TRACE       | 64 (none) |
 | 10 | MULTIPART   | 64 (none) |
 | 11 | CONTROL     | 64 (none) |
+
+## What the mups limit for types 00, 01 and 07 affects
+
+These types are what the app sends as flood whenever no
+path is known: path discovery (always a flooded `REQ` with a telemetry request), status, telemetry and other
+requests (`REQ`), and the login (`ANON_REQ`). This applies to every contact, not only to repeaters. With the
+filter on and `filter dryrun off`, a repeater does not forward these floods once they have passed 5 repeaters;
+messages (`TXT_MSG`) and other types are forwarded up to `flood.max`. Replies to flooded requests come back
+as path return (`PATH`, type 08), which has no filter hop limit. The limit only matters if it is lower than
+`flood.max` (checked first); for floods without region, `flood.max.unscoped` applies before the filter anyway.
+The value 5 is deliberate: requests and responses are a large share of the forwarded traffic, and repeaters
+more than 5 hops away cannot be administered reliably anyway. To allow more, set `filter hops 0 <n>`,
+`filter hops 1 <n>` and `filter hops 7 <n>` on the repeater.
 
 ---
 
@@ -425,6 +459,152 @@ Default:
 ```text
 off
 ```
+
+---
+
+# Path filters: which one for what
+
+Three commands look at the path of a flood packet. They answer different questions:
+
+| | `filter path` | `filter hop` | `filter hops` |
+|---|---|---|---|
+| Question | Is repeater X in the path? | Is repeater X (or the pair X, Y) at a certain **place** in the path? | **How far** has a packet of this type travelled? |
+| Example | `filter path add a1b2c3` | `filter hop add a1b2c3` | `filter hops 00 5` |
+| A rule names | 1–4 bytes of a key (2–8 hex digits) | one or two repeaters, at least 3 bytes each (6 hex digits) | a packet type and a number (0–64, 64 = no limit) |
+| Number of rules | 8 prefixes | 8 rules | one limit per packet type |
+| Place in the path | anywhere (mode `any`) or last entry (mode `last`) | `end` (default), `start`, `path` (pair anywhere) | – |
+| What a hit does | mode `any`: not forwarded, but marked as seen. Mode `last`: not taken in at all | not taken in at all | not forwarded (the repeater still processes it) |
+| Same message over another path | `any`: lost as a duplicate. `last`: accepted | accepted | lost as a duplicate |
+| Drop counters | `filter stats path` | `filter hop list` | `filter stats hops` |
+| Origin | Dutch-MeshCore; `path mode` is a mups addition (idea: marcelverdult) | marcelverdult/meshcore_filter | Dutch-MeshCore |
+
+All three only act on **flood** packets, only with `filter on`, and only count while
+`filter dryrun on`. Direct-routed packets are never dropped. Requests, responses,
+messages, logins and path returns to or from a contact in the repeater's ACL are
+exempt.
+
+## Which one to use
+
+| You want to | Use |
+|---|---|
+| ignore a **neighbour** | `filter hop add <A>` |
+| ignore floods that **start** at a repeater, or that passed a **pair** of repeaters | `filter hop add start …` / `filter hop add [path] <A>,<B>` |
+| not forward anything that passed **one repeater, wherever** it is in the path | `filter path add <hex>` (mode `any`) |
+| block by a **1 or 2 byte** ID, or hit **only** paths wide enough for the whole prefix | `filter path add <hex>` (mode `any`) |
+| limit **how far** packets of a type travel | `filter hops <type> <n>` |
+
+**`filter path mode last` is not needed for new rules.** `filter hop add <A>` does the
+same job, and also catches 1 and 2 byte paths. The mode stays for setups made with
+`mups18-4`. It applies to **all** `filter path` rules at once.
+
+To move a 3-byte rule from `mode last` to the hop filter:
+
+```text
+filter hop add a1b2c3
+filter path remove a1b2c3
+```
+
+Note that the new rule also hits shorter paths (see the table below). Switch back with
+`filter path mode any` only when the remaining `filter path` rules may match
+**anywhere** in a path, because from then on they block more than before.
+
+## Reading a path
+
+Each repeater appends its own ID to the path. The first entry is the repeater nearest
+to the sender, the **last entry is the neighbour your repeater heard the packet from**:
+
+```text
+sender -> C (0d0e0f) -> B (d4e5f6) -> A (a1b2c3) -> your repeater
+path:     0d0e0f,       d4e5f6,       a1b2c3
+          ^ start                     ^ end
+```
+
+The keys here and below are made up. Take the real ones from the contact details in
+your app (or from `neighbors` for repeaters heard directly).
+
+The **sender** of a flood decides whether each entry has 1, 2 or 3 bytes. This matters:
+
+| Rule | 3-byte path | 2-byte path | 1-byte path |
+|---|---|---|---|
+| `filter path add a1b2c3` | hits A | never hits | never hits |
+| `filter path add a1` | hits A **and every other repeater starting with `a1`** | same | same |
+| `filter hop add a1b2c3` | hits A | compares `a1b2` | compares `a1` (hits others starting with `a1` too) |
+
+## Examples
+
+**1. One neighbour keeps feeding unwanted floods into your area**, but you also hear
+the rest of the mesh through other repeaters:
+
+```text
+filter hop add a1b2c3
+```
+
+Floods heard from A are ignored. The same message arriving through another neighbour
+is still received and forwarded.
+
+**2. Nothing that went through one repeater shall be forwarded**, wherever it is in
+the path:
+
+```text
+filter path mode any
+filter path add a1b2c3
+```
+
+With a 3-byte prefix this only catches 3-byte floods. `filter path add a1` catches all
+path sizes, but also every other repeater whose key starts with `a1`. `filter hop`
+cannot do this for a single repeater (`path` needs two).
+
+**3. Floods that enter the mesh at one repeater** (C is the first one that relayed them):
+
+```text
+filter hop add start 0d0e0f
+```
+
+**4. Only the connection from B to A** shall be cut, because B is fine on other routes.
+The first value is the one nearer to the sender:
+
+```text
+filter hop add d4e5f6,a1b2c3          floods you hear from A which A got from B
+filter hop add path d4e5f6,a1b2c3     floods that went B -> A anywhere on their way
+```
+
+**5. Requests from far away shall not be repeated** (this is the mups default):
+
+```text
+filter hops 00 5
+```
+
+Requests (type `00`) are forwarded only while they have made fewer than 5 hops. This
+is independent of which repeaters they passed. The general `flood.max…` settings of
+MeshCore are checked first, so for adverts the mups default `flood.max.advert 3`
+already is the tighter limit.
+
+## Try it first
+
+The filter of a new install is off and in dry-run. For a configured repeater:
+
+```text
+filter dryrun on            nothing is dropped now - by ANY filter rule, not only the new one
+filter hop add a1b2c3
+filter hop list             wait a while, then look at the counters (1/2/3-byte paths)
+filter dryrun off           drop for real
+filter hop del a1b2c3       remove the rule again if it hits the wrong traffic
+```
+
+## Pitfalls
+
+- `filter hop` (rules about repeaters) and `filter hops` (distance per type) differ
+  by one letter.
+- `filter hop clear` removes **all** hop rules, `filter reset` resets the whole filter.
+- `filter hop del` needs the same place and the same number of repeaters as the rule
+  (`filter hop del start 0d0e0f`).
+- `start` and `path` rules rely on entries a sender can forge or avoid. Only the last
+  entry is added by the neighbour you actually heard.
+- A rule on your only link to a part of the mesh cuts off the floods from there,
+  which can include logins and path discovery (unless exempt through the ACL).
+  Direct-routed packets are not affected.
+- Two rules on neighbouring repeaters can remove every route for some packets. Add
+  one rule at a time and watch the counters.
 
 ---
 
@@ -747,6 +927,13 @@ keys), so anyone with access to the repeater's admin CLI or its flash can read
 the channel. Only add a key you are entitled to use, and remove it with
 `filter watch remove ops`, which also wipes it from the file.
 
+**Think before you add one.** No command shows the key, but every admin of the
+repeater can see the channel name and hash byte, can add sender and text rules
+for it and read their drop counters, and thereby learn something about its
+content. Whoever can install other firmware on the repeater (`start ota`) or has
+the device in hand must be assumed to be able to get the key. Add a private
+channel only to a repeater where you trust everyone with that access.
+
 Drops per rule are reported by `filter stats sender` and `filter stats text`;
 throttle passes are shown alongside.
 
@@ -975,19 +1162,20 @@ or trickle in late are not repeated again, and neither are messages stamped
 ahead of time (a spammer setting the date days into the future).
 
 ```text
-filter age 30
+filter age 60
 > Filter: OK
 filter age
-> Message age: max 30m, dropped 0
+> Message age: max 60m, dropped 0
 filter age off
 > Filter: OK
 ```
 
 * Range **1-10080 minutes** (one week). `off` or `0` turns it off. mups default:
-  **30** minutes.
+  **60** minutes (30 up to mups18-5-rc1; repeaters with stored settings keep
+  their value, set it with `filter age 60`).
 * It checks the time the **sender** put in the message against the repeater's
   own clock. The same limit applies to stamps in the future: with
-  `filter age 30` a message stamped more than 30 minutes ahead is dropped too.
+  `filter age 60` a message stamped more than 60 minutes ahead is dropped too.
 * Only channels the repeater can read are checked: **Public**, plus any `#`
   channel on the [watch list](#which-channels-the-rules-can-read). Direct
   messages and other channels are encrypted with keys the repeater does not
@@ -1008,7 +1196,7 @@ authoritative.
 behind stamps its messages in the past, one whose clock runs ahead stamps them
 in the future. With a tight limit either kind is dropped. Try it with
 `filter dryrun on`, and check `filter stats age` before going below the default
-of 30.
+of 60.
 
 ---
 
@@ -1171,7 +1359,7 @@ filter stats snr
 
 ```text
 filter stats age
-> Message age: max 30m, dropped 37
+> Message age: max 60m, dropped 37
 ```
 
 The limit in force and the group texts it dropped. While the clock is not set
@@ -1279,7 +1467,7 @@ keeps its own values when the firmware is updated.
 | `filter hops` | `00`, `01`, `07`: **5**; all other types `64` (no filter limit) |
 | `filter rate` | no limits (all types `0`, window 60 s, soft cutoff `0`) |
 | `filter advert` | **120** hours |
-| `filter age` | **30** minutes |
+| `filter age` | **60** minutes |
 | `filter malformed` | **on** |
 | `filter hash` | `1` |
 | `filter snr` | off |
