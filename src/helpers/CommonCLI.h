@@ -81,6 +81,11 @@ public:
   // Battery-controlled forwarding (repeater). 0 = disabled
   uint16_t batt_fwd_suspend_mv = 0;  // suspend forwarding when battery drops below this
   uint16_t batt_fwd_resume_mv = 0;   // resume forwarding when battery reaches this again
+  // mesh clock sync (repeater): set an unset clock from the timestamps of signed adverts
+  uint8_t clock_mesh = 0;           // 0 = off (opt-in)
+  uint8_t clock_mesh_quorum = 5;    // distinct origins that must agree
+  uint16_t clock_mesh_window = 300; // agreement window around the median, seconds
+  uint16_t clock_mesh_timeout = 360;// a sample drops out of the batch after this, minutes
 
 private:
   class RadioPrefs : public FemRxpsRadioPrefs {
@@ -234,6 +239,20 @@ private:
   };
   RoomPrefs room;
 
+  class ClockPrefs : public ConfigSerializer {
+    NodePrefs* _parent;
+  protected:
+    void structure() override {
+      def("mesh", _parent->clock_mesh);
+      def("quorum", _parent->clock_mesh_quorum);
+      def("window", _parent->clock_mesh_window);
+      def("timeout", _parent->clock_mesh_timeout);
+    }
+  public:
+    ClockPrefs(NodePrefs* parent) : _parent(parent) { }
+  };
+  ClockPrefs clock;
+
   DynamicConfigSerializer custom;
 
 protected:
@@ -253,11 +272,12 @@ protected:
     def("repeat", repeat);
     def("room", room);
     def("power", power);
+    def("clock", clock);
     def("custom", custom);
   }
 
 public:
-  NodePrefs() : ConfigSerializer(), bridge(this), gps(this), radio(this), power(this), repeat(this), room(this), custom(&radio) {
+  NodePrefs() : ConfigSerializer(), bridge(this), gps(this), radio(this), power(this), repeat(this), room(this), clock(this), custom(&radio) {
 	// PowerSaving variant
     rxps.enabled = 0;
     node_name[0] = 0;
