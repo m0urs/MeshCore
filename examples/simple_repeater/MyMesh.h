@@ -87,8 +87,7 @@ struct NeighbourInfo {
 
 class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   FILESYSTEM* _fs;
-  uint32_t last_millis;
-  uint64_t uptime_millis;
+  MonotonicMillis uptime;   // mups: PR #3595, wrap-safe uptime (nRF52 millis wrap)
   unsigned long next_local_advert, next_flood_advert;
   bool _logging;
   NodePrefs _prefs;
