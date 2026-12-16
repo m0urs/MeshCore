@@ -590,6 +590,10 @@ void CommonCLI::handleSetCmd(uint32_t sender_timestamp, char* command, char* rep
       savePrefs();
       strcpy(reply, "OK");
     }
+  } else if (strcmp(config, "guest.password") == 0) {   // no arg (clients trim trailing space) = clear
+    _prefs->guest_password[0] = 0;
+    savePrefs();
+    strcpy(reply, "OK");
   } else if (memcmp(config, "guest.password ", 15) == 0) {
     StrHelper::strncpy(_prefs->guest_password, &config[15], sizeof(_prefs->guest_password));
     savePrefs();
