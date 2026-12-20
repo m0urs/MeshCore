@@ -31,6 +31,8 @@ static bool isValidName(const char *n) {
   return true;
 }
 
+uint64_t CommonCLICallbacks::getUptimeMillis() { return millis(); }   // mups (issue #37)
+
 void CommonCLI::loadPrefs(FILESYSTEM* fs) {
   if (fs->exists("/prefs.json")) {
 #if defined(RP2040_PLATFORM)
@@ -289,6 +291,12 @@ void CommonCLI::handleCommand(uint32_t sender_timestamp, char* command, char* re
     } else if (memcmp(command, "clear stats", 11) == 0) {
       _callbacks->clearStats();
       strcpy(reply, "(OK - stats reset)");
+    } else if (strcmp(command, "clear guest.password") == 0) {
+      // mups: explicit command, so a typo or a missing value never removes the guest password
+      // (an empty one lets anyone log in as guest; on a room server that means read/write)
+      _prefs->guest_password[0] = 0;
+      savePrefs();
+      strcpy(reply, "OK - guest password cleared");
     } else if (memcmp(command, "get ", 4) == 0) {
       handleGetCmd(sender_timestamp, command, reply);
     } else if (memcmp(command, "set ", 4) == 0) {
@@ -823,6 +831,10 @@ void CommonCLI::handleGetCmd(uint32_t sender_timestamp, char* command, char* rep
     mesh::Utils::toHex(&reply[2], _callbacks->getSelfId().pub_key, PUB_KEY_SIZE);
   } else if (memcmp(config, "role", 4) == 0) {
     sprintf(reply, "> %s", _callbacks->getRole());
+  } else if (memcmp(config, "uptime", 6) == 0) {   // mups (issue #37)
+    uint32_t secs = (uint32_t)(_callbacks->getUptimeMillis() / 1000);
+    sprintf(reply, "> %lud %luh %lum %lus (%lu s)", (unsigned long)(secs / 86400), (unsigned long)(secs / 3600 % 24),
+            (unsigned long)(secs / 60 % 60), (unsigned long)(secs % 60), (unsigned long)secs);
   } else if (memcmp(config, "bridge.type", 11) == 0) {
     sprintf(reply, "> %s",
 #ifdef WITH_RS232_BRIDGE

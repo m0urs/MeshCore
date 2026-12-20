@@ -223,6 +223,7 @@ public:
   const char* getFirmwareVer() override { return FIRMWARE_VERSION; }
   const char* getBuildDate() override { return FIRMWARE_BUILD_DATE; }
   const char* getRole() override { return "repeater"; }
+  uint64_t getUptimeMillis() override { return uptime.getMillis(); }   // mups (issue #37), wrap-safe (PR #3595)
   const char* getNodeName() { return _prefs.node_name; }
   NodePrefs* getNodePrefs() {
     return &_prefs;

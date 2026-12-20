@@ -2139,6 +2139,12 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
     sprintf(reply, "> %s", _prefs.node_name);
     return true;
   }
+  if (strcmp(command, "get uptime") == 0) {   // mups (issue #37): same counter as the display
+    uint32_t secs = (uint32_t)(getUptimeMillis() / 1000);
+    sprintf(reply, "> %lud %luh %lum %lus (%lu s)", (unsigned long)(secs / 86400), (unsigned long)(secs / 3600 % 24),
+            (unsigned long)(secs / 60 % 60), (unsigned long)(secs % 60), (unsigned long)secs);
+    return true;
+  }
 
 #ifdef PIN_BUZZER
   if (strcmp(command, "get buzzer") == 0) {
