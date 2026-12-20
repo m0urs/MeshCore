@@ -109,7 +109,7 @@ effect, so a file moved between boards loses nothing.
 | `filter multipart` / `filter multipart on` / `filter multipart off` | MULTIPART must also meet its carried type's hop limits (see [Multipart check](#multipart-check)) |
 | `filter rate` | Current rate limits (incl. soft cutoff) |
 | `filter rate <type> <limit> <secs> [soft]` | Set a rate limit (optional soft cutoff) |
-| `filter channel list` | Blocked channels |
+| `filter channel list [from]` | Blocked channels (mups: a long list in pages, see [channel](#channel)) |
 | `filter channel add [hash] <#name> [hops <N>]` / `filter channel remove <#name>` | Block a channel (by key, or by hash byte only), or forward it only below N hops (mups); unblock it |
 | `filter whitelist` | Whitelist help |
 | `filter whitelist on` / `filter whitelist off` | Relay only the whitelisted channels' group text and group data, or every channel (see [Channel Whitelist](#channel-whitelist)) |
@@ -1999,6 +1999,16 @@ rather than abuse — nodes flood with 1-byte path hashes by default.
 ```text
 filter stats channel
 #bot (a3): 412, #test (5c): 0
+```
+
+mups: a list that does not fit one reply ends in `more: <n>`. `filter stats channel <n>`
+(and `filter channel list <n>`) shows the list from entry `n` on:
+
+```text
+filter stats channel
+#bot (a3) <3h: 412, #test (5c): 0, ... , #wetter (e1): 7, more: 9
+filter stats channel 9
+#wardriving (81): 120, 0xe6 (e6 hash): 3
 ```
 
 ### whitelist
