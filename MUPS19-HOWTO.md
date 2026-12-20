@@ -1,12 +1,12 @@
-# mups18 – Handbuch für die Pflege der eigenen Firmware
+# mups19 – Handbuch für die Pflege der eigenen Firmware
 
 Kurzanleitungen für alle wiederkehrenden Aufgaben. Inhalt der Firmware
-(PRs, Befehle, Voreinstellungen): siehe [`MUPS18.md`](MUPS18.md).
-Die Nutzer-Doku ist aufgeteilt (**neu ab mups18-5**): [`MUPS18.md`](MUPS18.md) (Überblick, Voreinstellungen,
-Release-Historie), [`MUPS18-COMMANDS.md`](MUPS18-COMMANDS.md) (zusätzliche und geänderte CLI-Befehle),
-[`MUPS18-DIAGNOSTICS.md`](MUPS18-DIAGNOSTICS.md) (Empfangsfehler, Kanalzugriff, Resends) – alle auf
-`mu/mups18-own` – und [`docs/packet_filter_reference.md`](docs/packet_filter_reference.md) (alle Filterbefehle,
-auf `mu/dmc-filter-ps18`).
+(PRs, Befehle, Voreinstellungen): siehe [`MUPS19.md`](MUPS19.md).
+Die Nutzer-Doku ist aufgeteilt (**neu ab mups18-5**): [`MUPS19.md`](MUPS19.md) (Überblick, Voreinstellungen,
+Release-Historie), [`MUPS19-COMMANDS.md`](MUPS19-COMMANDS.md) (zusätzliche und geänderte CLI-Befehle),
+[`MUPS19-DIAGNOSTICS.md`](MUPS19-DIAGNOSTICS.md) (Empfangsfehler, Kanalzugriff, Resends) – alle auf
+`mu/mups19-own` – und [`docs/packet_filter_reference.md`](docs/packet_filter_reference.md) (alle Filterbefehle,
+auf `mu/dmc-filter-ps19`).
 
 Dieses Handbuch ist aus dem mups17-Handbuch abgeleitet. Stellen, die sich gegenüber mups17
 geändert haben, sind im Text als **„neu in 18“** oder **„anders als bei mups17“** markiert.
@@ -39,25 +39,25 @@ als **„(aus dem Code, nicht am Gerät getestet)“** dabei.
 
 | Branch | Inhalt | Wer ändert |
 |---|---|---|
-| `mups18` | **Fertige Firmware.** Wird von `build-mups18.sh` bei jedem Lauf **neu gebaut** und per Force-Push überschrieben. | nur das Skript – **nie direkt committen** |
-| `mu/mups18-own` | Eigene Änderungen: Voreinstellungen (inkl. Companion-CAD), `MUPS18*.md` (Nutzer-Doku), dieses Handbuch. **Anders als bei mups17:** keine eigene Rescue-CLI und kein eigenes WLAN mehr – das kommt jetzt aus v1.18.0 | du |
-| `mu/pr-2670-ps18` | Port von PR #2670 (Repeated Sending) auf PowerSaving-v18 / v1.18.0 | du (bei PR-Updates) |
-| `mu/pr-3595-ps18` | Hand-Port von PR #3595 (nRF52 Uhr/Uptime-Sprung alle 48,5 Tage), Persistenz-Block von PowerSaving bleibt (**neu ab mups18-4**) | du (bei PR-Updates) |
-| `mu/upstream-fixes-ps18` | Fixes aus MeshCore `dev`, vorab übernommen: `d6045b57`, `a751b4c3`, `d27a8bc1`, `e4f89eb9` (sec patch), `909cb38d`, Hand-Port `e296494d` (**neu ab mups18-4**) | du – entfernen, sobald in der Basis |
-| `mu/dmc-filter-ps18` | Port des Dutch-MeshCore-Paketfilters (Stand `e10bd6e3`, mups18-4: `7df3767c`, mups18-1: `ecfb2d41`) samt eigenen Änderungen | du (bei Filter-Updates) |
-| `mu/scoped-reserve-ps18` | Eigene Sendezeit-Reserve für Scoped Floods (`fwd.scoped.reserve`) | du |
+| `mups19` | **Fertige Firmware.** Wird von `build-mups19.sh` bei jedem Lauf **neu gebaut** und per Force-Push überschrieben. | nur das Skript – **nie direkt committen** |
+| `mu/mups19-own` | Eigene Änderungen: Voreinstellungen (inkl. Companion-CAD), `MUPS19*.md` (Nutzer-Doku), dieses Handbuch. **Anders als bei mups17:** keine eigene Rescue-CLI und kein eigenes WLAN mehr – das kommt jetzt aus v1.18.0 | du |
+| `mu/pr-2670-ps19` | Port von PR #2670 (Repeated Sending) auf Dev-PS19 / v1.19.0 | du (bei PR-Updates) |
+| `mu/pr-3595-ps19` | Hand-Port von PR #3595 (nRF52 Uhr/Uptime-Sprung alle 48,5 Tage), Persistenz-Block von PowerSaving bleibt (**neu ab mups18-4**) | du (bei PR-Updates) |
+| `mu/dmc-filter-ps19` | Port des Dutch-MeshCore-Paketfilters (Stand `26f5c08e`; mups18-5/6: `e10bd6e3`) samt eigenen Änderungen | du (bei Filter-Updates) |
+| `mu/scoped-reserve-ps19` | Eigene Sendezeit-Reserve für Scoped Floods (`fwd.scoped.reserve`) | du |
 | `mups17`, `mu/*-ps17` | alte Linie (letztes Release `mups17-3`, v1.17.1) – nicht mehr pflegen | – |
 | `ufo6`, `ufo7`, `ufo8` | alte Firmware-Stände | – |
 
-`mups18` entsteht so (Reihenfolge im Skript):
+`mups19` entsteht so (Reihenfolge im Skript):
 
 ```
-iotthings/PowerSaving-v18
-  + MAIN_REF = 81dbae59 (v1.18.0)     (MERGE_MAIN=yes)
-  + PRs aus PRS=(1349 2834 3260 3536)   (je ein Squash-Commit; #2586 seit mups18-4 gestrichen, outpath kommt aus der Basis)
-  + OWN=(mu/pr-2670-ps18 mu/pr-3595-ps18 mu/upstream-fixes-ps18
-         mu/dmc-filter-ps18 mu/scoped-reserve-ps18 mu/mups18-own)
-  PORTED: 2670=29a1a0aa…, 3595=1563e72a…   TRACKED: dutch/dmc-dev d405b797 (Filterdateien)
+BASE = ecae0793 (iotthings/Dev-PS19, v1.19.0; es gibt noch kein PowerSaving-v19)
+  (MERGE_MAIN=no: kein Merge von upstream/main, v1.19.0 steckt schon in der Basis)
+  + PRs aus PRS=(1349 2834 3260 3536)   (je ein Squash-Commit)
+  + CHERRY=(a90341d9)                   (einzelne upstream-Commits, hier PR #3938 GDFU)
+  + OWN=(mu/pr-2670-ps19 mu/pr-3595-ps19 mu/dmc-filter-ps19
+         mu/scoped-reserve-ps19 mu/mups19-own)
+  PORTED: 2670=4dbec471…, 3595=1563e72a…   TRACKED: dutch/dmc-dev 26f5c08e (Filterdateien)
 ```
 
 ### Remotes
@@ -70,8 +70,13 @@ iotthings/PowerSaving-v18
 | `dutch` | Dutch-MeshCore/MeshCore | nur `dmc-dev`, ohne Tags |
 | `usrflo` | usrflo/MeshCore | nichts bei `fetch --all` (`skipFetchAll`) |
 
-**Neu in 18:** Das Skript merged nicht mehr `upstream/main`, sondern den fest eingetragenen Commit
-`MAIN_REF` (v1.18.0, `81dbae59`). Grund: `upstream/main` wandert mit jedem neuen offiziellen
+**Neu in 19:** `BASE` ist ein fester Commit von `Dev-PS19` (`ecae0793`), weil es noch keinen
+Release-Branch `PowerSaving-v19` gibt; neue IoTThinks-Commits kommen nur, wenn du `BASE` änderst.
+Mit `MERGE_MAIN=no` wird `MAIN_REF` nicht gemerged. `do_pr` nimmt als Basis des PR-Squashs den neueren
+Merge-Base von `upstream/dev` und `upstream/main` (PR #3536 zielt auf `main`).
+
+**Aus mups18:** Das Skript merged nicht `upstream/main`, sondern den fest eingetragenen Commit
+`MAIN_REF` (mups18: v1.18.0, `81dbae59`). Grund: `upstream/main` wandert mit jedem neuen offiziellen
 Release weiter (v1.19 gehört in eine neue Linie). Bei einem 1.18.x-Bugfix-Release trägst du
 den neuen Commit in `MAIN_REF` ein.
 
@@ -82,7 +87,7 @@ Anzeigen: `git remote -v` und `git config --get-regexp 'remote\..*\.fetch'`
 | Was | Wo |
 |---|---|
 | Repo | `~/meshcore/MeshCore` |
-| Neubau von `mups18` | `~/meshcore/build-mups18.sh` (vor Änderungen eine Sicherung `build-mups18.sh.bak*` anlegen) |
+| Neubau von `mups19` | `~/meshcore/build-mups19.sh` (vor Änderungen eine Sicherung `build-mups19.sh.bak*` anlegen) |
 | Firmware kompilieren | `~/meshcore/mc-build.sh` |
 | Python-venv (PlatformIO) | `~/meshcore/bin/activate` (lädt `mc-build.sh` selbst) |
 | Fertige Firmware (lokal) | `~/meshcore/Firmware-MU/<Modell>/` (mups-Builds **und** Originale; im obersten Verzeichnis die nRF52-Hilfsdateien des lokalen Flashers) |
@@ -90,7 +95,7 @@ Anzeigen: `git remote -v` und `git config --get-regexp 'remote\..*\.fetch'`
 | Lokaler Web-Flasher | `~/meshcore-local-flasher` (erzeugt von `setup_local_flasher.py` aus `~/git/meshcore-local-flasher`, Clone von GitHub `m0urs/meshcore-local-flasher`), siehe [Abschnitt 15](#15-lokaler-web-flasher) |
 | Lokale WLAN-Overrides (nicht im Git) | `~/meshcore/MeshCore/platformio.local.ini` |
 
-> Die vier Skripte `build-mups18.sh`, `mc-build.sh`, `sync-firmware.sh` und `rr-cache-sync.sh` (alle in `~/meshcore`) liegen **außerhalb** des Repos und sind nirgends sonst gesichert – Kopie aufbewahren.
+> Die vier Skripte `build-mups19.sh`, `mc-build.sh`, `sync-firmware.sh` und `rr-cache-sync.sh` (alle in `~/meshcore`) liegen **außerhalb** des Repos und sind nirgends sonst gesichert – Kopie aufbewahren.
 > Sie sind als Kommentare im Skript selbst dokumentiert (Rezept-Block oben: `BASE`, `TARGET`, `MAIN_REF`, `PRS`, `PORTED`, `TRACKED`, `OWN`).
 
 ---
@@ -99,17 +104,17 @@ Anzeigen: `git remote -v` und `git config --get-regexp 'remote\..*\.fetch'`
 
 ```bash
 cd ~/meshcore/MeshCore
-~/meshcore/build-mups18.sh          # mups18 neu bauen + pushen (ohne Tag)
-git switch mups18
+~/meshcore/build-mups19.sh          # mups19 neu bauen + pushen (ohne Tag)
+git switch mups19
 ~/meshcore/mc-build.sh              # Menü: Alle / Repeater / Room Server / Companions / einzelnes Modell
 ```
 
-- **Reihenfolge einhalten:** erst `build-mups18.sh` (ggf. mit Tag), dann `mc-build.sh`. Wird das Skript
+- **Reihenfolge einhalten:** erst `build-mups19.sh` (ggf. mit Tag), dann `mc-build.sh`. Wird das Skript
   vergessen, baut `mc-build.sh` den alten Stand – erkennbar an der Kopfzeile des Menüs
   (z. B. `dev-<hash>` statt `v1.18.0.mups1`).
-- Ohne Tag auf dem Commit heißt die Firmware `v1.18.0.dev-<hash>` (Testbuild).
-- Mit Tag `mups18-N` auf dem Commit heißt sie `v1.18.0.mupsN` (Release).
-- `mc-build.sh` bricht ab, wenn nicht `mups17` oder `mups18` ausgecheckt ist oder es uncommittete Änderungen gibt (Liste `BUILD_BRANCHES` im Skript).
+- Ohne Tag auf dem Commit heißt die Firmware `v1.19.0.dev-<hash>` (Testbuild).
+- Mit Tag `mups19-N` auf dem Commit heißt sie `v1.19.0.mupsN` (Release).
+- `mc-build.sh` bricht ab, wenn nicht `mups17` oder `mups19` ausgecheckt ist oder es uncommittete Änderungen gibt (Liste `BUILD_BRANCHES` im Skript).
 - `mc-build.sh` ohne Argumente ist ein **interaktives Menü** (Auswahl per Zahl). Mit Argumenten läuft es ohne jede
   Rückfrage (siehe unten).
 
@@ -131,7 +136,7 @@ git switch mups18
 - Exit-Status: 0 = ok, 1 = Fehler, 2 = falscher Aufruf.
 - `--out=<absoluter Ordner>` legt die Dateien in einen anderen Ordner (Testbuilds) und spiegelt nicht.
 
-Am Ende von `build-mups18.sh` erscheint ggf. ein **HINWEIS**, wenn sich ein portierter PR (#2670) oder die DMC-Filterdateien (`TRACKED`) geändert haben → [Abschnitt 8](#8-portierte-teile-aktualisieren).
+Am Ende von `build-mups19.sh` erscheint ggf. ein **HINWEIS**, wenn sich ein portierter PR (#2670) oder die DMC-Filterdateien (`TRACKED`) geändert haben → [Abschnitt 8](#8-portierte-teile-aktualisieren).
 
 ---
 
@@ -143,8 +148,8 @@ Erst testen, dann taggen.
 ### Vorhandene Tags anzeigen
 
 ```bash
-git tag -l 'mups18-*'                      # lokal
-git ls-remote --tags origin 'mups18-*'     # auf GitHub
+git tag -l 'mups19-*'                      # lokal
+git ls-remote --tags origin 'mups19-*'     # auf GitHub
 git log --oneline -1 mups18-1              # auf welchen Commit zeigt der Tag?
 ```
 
@@ -153,17 +158,17 @@ git log --oneline -1 mups18-1              # auf welchen Commit zeigt der Tag?
 ```bash
 cd ~/meshcore/MeshCore
 
-# 1. Release-Historie in MUPS18.md ergänzen (neue Zeile unter "Release history"; Statusblock oben mit anpassen)
-git switch mu/mups18-own
-nano MUPS18.md                             # Zeile: | `mups18-2` | 2026-11-01 | was ist neu |
+# 1. Release-Historie in MUPS19.md ergänzen (neue Zeile unter "Release history"; Statusblock oben mit anpassen)
+git switch mu/mups19-own
+nano MUPS19.md                             # Zeile: | `mups18-2` | 2026-11-01 | was ist neu |
 git commit -am "mups: release mups18-2"
-git push origin mu/mups18-own
+git push origin mu/mups19-own
 
-# 2. mups18 neu bauen UND taggen (Skript setzt + pusht den Tag)
-~/meshcore/build-mups18.sh mups18-2
+# 2. mups19 neu bauen UND taggen (Skript setzt + pusht den Tag)
+~/meshcore/build-mups19.sh mups18-2
 
 # 3. Release-Firmware bauen
-git switch mups18
+git switch mups19
 ~/meshcore/mc-build.sh                     # Kopfzeile muss "v1.18.0.mups2 (Tag mups18-2)" zeigen
 ```
 
@@ -182,7 +187,7 @@ Ein evtl. GitHub-Release zu dem Tag wird dabei zum "Draft" bzw. muss separat gel
 
 ```bash
 git tag -d mups18-2 && git push origin :refs/tags/mups18-2
-~/meshcore/build-mups18.sh mups18-2
+~/meshcore/build-mups19.sh mups18-2
 ```
 
 Ist die Firmware schon verteilt: **nicht** neu setzen, sondern die nächste Nummer nehmen.
@@ -192,13 +197,13 @@ Schon bei `mups18-1` musste der Tag einmal neu gesetzt werden (Filter-Update nac
 ### Tag nachträglich auf den aktuellen Stand setzen (ohne Neubau)
 
 ```bash
-git switch mups18
+git switch mups19
 git tag -a mups18-2 -m "Release mups18-2"
 git push origin mups18-2
 ```
 
-> Jeder Lauf von `build-mups18.sh` erzeugt neue Merge-Commits. Danach zeigt der Tag nicht mehr
-> auf `mups18` – `mc-build.sh` baut dann wieder eine `dev`-Version. Das ist gewollt.
+> Jeder Lauf von `build-mups19.sh` erzeugt neue Merge-Commits. Danach zeigt der Tag nicht mehr
+> auf `mups19` – `mc-build.sh` baut dann wieder eine `dev`-Version. Das ist gewollt.
 
 ---
 
@@ -208,12 +213,12 @@ Ablauf, wie er für `mups18-1` gelaufen ist (Entwurf prüfen, dann veröffentlic
 
 ```bash
 cd ~/meshcore/Firmware-MU
-ls */*-v1.18.0.mupsN* | wc -l              # erwartet: 2 Dateien je Modell in MODELS (mc-build.sh); ab mups18-5-rc1: 58
-gh release create mups18-N --repo m0urs/MeshCore \
-  --title "mups18-N (v1.18.0.mupsN)" \
-  --notes-file ~/meshcore/claude/release-mups18-N.md \
+ls */*-v1.19.0.mupsN* | wc -l              # erwartet: 2 Dateien je Modell in MODELS (mc-build.sh); ab mups18-5-rc1: 58
+gh release create mups19-N --repo m0urs/MeshCore \
+  --title "mups19-N (v1.19.0.mupsN)" \
+  --notes-file ~/meshcore/claude/release-mups19-N.md \
   --draft \
-  */*-v1.18.0.mupsN*
+  */*-v1.19.0.mupsN*
 ```
 
 - **Die Dateien:** je ESP32-Modell `*.bin` + `*-merged.bin`, je nRF52-Modell `*.zip` + `*.uf2`, also 2 je Modell.
@@ -222,22 +227,22 @@ gh release create mups18-N --repo m0urs/MeshCore \
   Entwurf und Dateien ansehen, dann „Publish release“.
 - **Nicht** „Set as a pre-release“ / `--prerelease` verwenden: Ein Pre-Release zählt nicht als „Latest“, und dann
   zeigt `https://github.com/m0urs/MeshCore/releases/latest` (Link auf der Webseite) nicht auf die neue Version.
-- Beschreibung aus `MUPS18.md` (What is included, Changed defaults) zusammenstellen; Vorlage:
-  `~/meshcore/claude/release-mups18-5-rc1.md` (ohne die Pre-Release-Teile). Link auf die Doku immer auf den **Tag**: `https://github.com/m0urs/MeshCore/blob/mups18-N/MUPS18.md`.
+- Beschreibung aus `MUPS19.md` (What is included, Changed defaults) zusammenstellen; Vorlage:
+  `~/meshcore/claude/release-mups18-5-rc1.md` (ohne die Pre-Release-Teile). Link auf die Doku immer auf den **Tag**: `https://github.com/m0urs/MeshCore/blob/mups19-N/MUPS19.md`.
 - **Nicht anhängen:** WLAN-Firmware, die mit echten Zugangsdaten aus `platformio.local.ini` gebaut wurde.
 
 ### Entwurf per Kommandozeile veröffentlichen (statt im Web)
 
-So lief es bei `mups18-4`. `gh release edit mups18-N` findet einen Entwurf nicht zuverlässig, deshalb über die
+So lief es bei `mups18-4`. `gh release edit mups19-N` findet einen Entwurf nicht zuverlässig, deshalb über die
 Release-ID:
 
 ```bash
 # 1. ID des Entwurfs holen
-gh api repos/m0urs/MeshCore/releases --jq '.[]|select(.draft and .tag_name=="mups18-N")|.id'
+gh api repos/m0urs/MeshCore/releases --jq '.[]|select(.draft and .tag_name=="mups19-N")|.id'
 
 # 2. Veröffentlichen – tag_name IMMER mitgeben (siehe Stolperstein unten)
 gh api -X PATCH repos/m0urs/MeshCore/releases/<ID> \
-  -F draft=false -f make_latest=true -f tag_name=mups18-N --jq '.tag_name,.draft,.html_url'
+  -F draft=false -f make_latest=true -f tag_name=mups19-N --jq '.tag_name,.draft,.html_url'
 
 # 3. Prüfen: kein Platzhalter-Tag auf GitHub
 git ls-remote --tags origin 'untagged*'                       # muss leer sein
@@ -247,28 +252,28 @@ git ls-remote --tags origin 'untagged*'                       # muss leer sein
 `untagged-<hex>`, und GitHub legte diesen Tag sogar an (leichtgewichtig, auf demselben Commit). Behebung:
 
 ```bash
-gh api -X PATCH repos/m0urs/MeshCore/releases/<ID> -f tag_name=mups18-N --jq .tag_name   # Release umhängen
+gh api -X PATCH repos/m0urs/MeshCore/releases/<ID> -f tag_name=mups19-N --jq .tag_name   # Release umhängen
 git push origin :refs/tags/untagged-<hex>                                                  # Platzhalter-Tag löschen
 ```
 
 Danach die Prüfungen unten durchgehen.
 
-### Zeiger-Branch `mups18-release` (nach jedem Release)
+### Zeiger-Branch `mups19-release` (nach jedem Release)
 
-Die Webseite verlinkt `…/blob/mups18-release/MUPS18.md`. Damit der Link immer zur aktuellen Doku führt, zeigt der
-Branch `mups18-release` auf den Commit des neuesten Release-Tags:
+Die Webseite verlinkt `…/blob/mups19-release/MUPS19.md`. Damit der Link immer zur aktuellen Doku führt, zeigt der
+Branch `mups19-release` auf den Commit des neuesten Release-Tags:
 
 ```bash
-git push -f origin mups18-N^{commit}:refs/heads/mups18-release
-git ls-remote origin refs/heads/mups18-release 'refs/tags/mups18-N*'    # beide müssen auf denselben Commit zeigen
+git push -f origin mups19-N^{commit}:refs/heads/mups19-release
+git ls-remote origin refs/heads/mups19-release 'refs/tags/mups19-N*'    # beide müssen auf denselben Commit zeigen
 ```
 
 ### Prüfen, dass es veröffentlicht und „Latest“ ist
 
 ```bash
-gh release view mups18-N --repo m0urs/MeshCore --json isDraft,isPrerelease,publishedAt,url
+gh release view mups19-N --repo m0urs/MeshCore --json isDraft,isPrerelease,publishedAt,url
 #   isDraft false, isPrerelease false, publishedAt gesetzt
-gh api repos/m0urs/MeshCore/releases/latest --jq .tag_name     # → mups18-N
+gh api repos/m0urs/MeshCore/releases/latest --jq .tag_name     # → mups19-N
 ```
 
 (`gh release view --json isLatest` gibt es nicht.) Danach die Webseite prüfen (Versionsnummer im Text, Links).
@@ -278,8 +283,8 @@ gh api repos/m0urs/MeshCore/releases/latest --jq .tag_name     # → mups18-N
 Vor einem Release kann ein getesteter Stand als **Pre-Release** veröffentlicht werden, damit andere ihn testen.
 Erstmals so gemacht mit `mups18-5-rc1` (2026-12-02).
 
-- **Tag:** `mups18-<N>-rc<M>` → Firmware `v1.18.0.mups<N>-rc<M>` (`mc-build.sh`; steht auf demselben Commit auch
-  `mups18-<N>`, gewinnt der Release-Tag). `build-mups18.sh` nimmt nur `mups18-<N>` oder `mups18-<N>-rc<M>` an.
+- **Tag:** `mups19-<N>-rc<M>` → Firmware `v1.18.0.mups<N>-rc<M>` (`mc-build.sh`; steht auf demselben Commit auch
+  `mups19-<N>`, gewinnt der Release-Tag). `build-mups19.sh` nimmt nur `mups19-<N>` oder `mups19-<N>-rc<M>` an.
 - **Jede Änderung am Build = neuer rc** (`rc2`, `rc3` …), nie ein rc überschreiben. Ältere rc-Releases werden
   gelöscht, sobald es ein neueres gibt (Entscheidung Michael).
 - **Nie „Latest“:** `prerelease=true`, `make_latest=false` – das letzte stabile Release bleibt Latest.
@@ -289,11 +294,11 @@ Erstmals so gemacht mit `mups18-5-rc1` (2026-12-02).
 Ablauf:
 
 ```bash
-# 1. getesteten Stand taggen (ohne Neubau; build-mups18.sh würde neue Upstream-Stände holen)
-cd ~/meshcore/MeshCore && git switch mups18
+# 1. getesteten Stand taggen (ohne Neubau; build-mups19.sh würde neue Upstream-Stände holen)
+cd ~/meshcore/MeshCore && git switch mups19
 git tag -a mups18-5-rc1 <commit> -m "Pre-release mups18-5-rc1"
 git push origin mups18-5-rc1
-#    alternativ neu bauen und taggen: ~/meshcore/build-mups18.sh mups18-5-rc2
+#    alternativ neu bauen und taggen: ~/meshcore/build-mups19.sh mups18-5-rc2
 
 # 2. alle Modelle bauen: ~/meshcore/mc-build.sh, Kopf zeigt v1.18.0.mups5-rc1, Menü 1
 #    (Upload-Angebot meldet "kein sichtbares Release" – gewollt, Dateien kommen in Schritt 4)
@@ -343,7 +348,7 @@ Lokale Dateien alter rc-Builds räumt `mc-build.sh` Menü 6 auf (neuester RC je 
 
 Gelten nur für **Neuinstallationen bzw. nach Löschen der Einstellungen**. Bestehende Geräte → per CLI ([Abschnitt 12](#12-geräte-konfigurieren)).
 
-### Wo steht was (Branch `mu/mups18-own`)
+### Wo steht was (Branch `mu/mups19-own`)
 
 | Was | Datei | Stelle |
 |---|---|---|
@@ -351,7 +356,7 @@ Gelten nur für **Neuinstallationen bzw. nach Löschen der Einstellungen**. Best
 | Repeater-Werte (af, Delays, Advert, flood.*, multi.acks, path.hash.mode, loop.detect, agc.reset.interval) | `examples/simple_repeater/MyMesh.cpp` | Block `// ---- mups: own defaults …` bis `// ---- end mups defaults ----` im Konstruktor |
 | Duty Cycle Companion / Room Server / Sensor | `examples/companion_radio/MyMesh.cpp`, `examples/simple_room_server/MyMesh.cpp`, `examples/simple_sensor/SensorMesh.cpp` | `_prefs.airtime_factor = 9.0;   // mups: …` |
 | Companion: CAD vor dem Senden (**neu in 18**) | `examples/companion_radio/MyMesh.cpp` | `_prefs.cad_enabled = 1;   // mups: …` |
-| Resend (PR #2670): Anzahl Versuche | `examples/companion_radio/MyMesh.cpp`, `examples/simple_repeater/MyMesh.cpp`, `examples/simple_room_server/MyMesh.cpp`, `examples/simple_sensor/SensorMesh.cpp` | `_prefs.max_resend_attempts = 2;` (Wert aus dem PR, Branch `mu/pr-2670-ps18`) |
+| Resend (PR #2670): Anzahl Versuche | `examples/companion_radio/MyMesh.cpp`, `examples/simple_repeater/MyMesh.cpp`, `examples/simple_room_server/MyMesh.cpp`, `examples/simple_sensor/SensorMesh.cpp` | `_prefs.max_resend_attempts = 2;` (Wert aus dem PR, Branch `mu/pr-2670-ps19`) |
 | Paketfilter-Voreinstellungen (Repeater) | `examples/simple_repeater/FilterDefaultsMups.h` | Funktion `mupsFilterDefaults()` |
 
 Alles finden:
@@ -375,18 +380,18 @@ grep -rn "define LORA_\(FREQ\|BW\|SF\|CR\) " examples/
 
 ```bash
 cd ~/meshcore/MeshCore
-git switch mu/mups18-own
+git switch mu/mups19-own
 nano examples/simple_repeater/MyMesh.cpp         # Wert im mups-Block ändern
-nano MUPS18.md                                   # Tabelle "Changed default settings" anpassen
+nano MUPS19.md                                   # Tabelle "Changed default settings" anpassen
 git commit -am "mups: <was geändert wurde>"
-git push origin mu/mups18-own
-~/meshcore/build-mups18.sh
+git push origin mu/mups19-own
+~/meshcore/build-mups19.sh
 ```
 
 Prüfen, dass der Wert im Firmware-Stand ankommt:
 
 ```bash
-git switch mups18
+git switch mups19
 grep -n "flood_max = " examples/simple_repeater/MyMesh.cpp
 ```
 
@@ -394,26 +399,26 @@ grep -n "flood_max = " examples/simple_repeater/MyMesh.cpp
 
 ## 6. Eigene Code-Änderungen
 
-Immer in `mu/mups18-own`, nie in `mups18`:
+Immer in `mu/mups19-own`, nie in `mups19`:
 
 ```bash
-git switch mu/mups18-own
+git switch mu/mups19-own
 # ändern …
 git commit -am "mups: …"
-git push origin mu/mups18-own
-~/meshcore/build-mups18.sh
+git push origin mu/mups19-own
+~/meshcore/build-mups19.sh
 ```
 
-Hinweis: `mu/mups18-own` allein kompiliert nicht vollständig (z. B. braucht `max.resend` den
-Port von #2670). Kompiliert wird immer `mups18`.
+Hinweis: `mu/mups19-own` allein kompiliert nicht vollständig (z. B. braucht `max.resend` den
+Port von #2670). Kompiliert wird immer `mups19`.
 
 Änderung zurücknehmen:
 
 ```bash
-git switch mu/mups18-own
+git switch mu/mups19-own
 git log --oneline -5
 git revert <commit>                 # sauberer Gegen-Commit
-git push origin mu/mups18-own
+git push origin mu/mups19-own
 ```
 
 ---
@@ -429,27 +434,27 @@ git merge-base --is-ancestor refs/pr/<NR> upstream/dev  && echo "schon in dev"
 git merge-base --is-ancestor refs/pr/<NR> upstream/main && echo "schon in main"
 ```
 
-Ist der PR schon in PowerSaving-v18 drin (IoTThinks übernimmt manche PRs selbst), ist nichts zu tun.
+Ist der PR schon in der PowerSaving-Basis drin (IoTThinks übernimmt manche PRs selbst), ist nichts zu tun.
 
 ### Hinzufügen
 
 ```bash
-nano ~/meshcore/build-mups18.sh        # PRS=(1349 2834 3260 3536 <NR>)
-~/meshcore/build-mups18.sh
+nano ~/meshcore/build-mups19.sh        # PRS=(1349 2834 3260 3536 <NR>)
+~/meshcore/build-mups19.sh
 ```
 
 - Läuft er ohne Konflikt durch → fertig.
 - Bei Konflikt → [Abschnitt 10](#10-konflikte-lösen). Die Lösung merkt sich `rerere`, danach geht es automatisch.
-- Danach `MUPS18.md` ergänzen (Tabelle "What is included", ggf. "Changed behaviour", Release-Historie).
+- Danach `MUPS19.md` ergänzen (Tabelle "What is included", ggf. "Changed behaviour", Release-Historie).
 
 ### Entfernen
 
 ```bash
-nano ~/meshcore/build-mups18.sh        # Nummer aus PRS=(…) löschen
-~/meshcore/build-mups18.sh             # mups18 ist danach ohne den PR – rückstandsfrei
+nano ~/meshcore/build-mups19.sh        # Nummer aus PRS=(…) löschen
+~/meshcore/build-mups19.sh             # mups19 ist danach ohne den PR – rückstandsfrei
 ```
 
-`MUPS18.md` anpassen. Bereits gesetzte Tags enthalten den PR weiterhin (gewollt).
+`MUPS19.md` anpassen. Bereits gesetzte Tags enthalten den PR weiterhin (gewollt).
 
 ### Faustregeln für die Bewertung
 
@@ -461,18 +466,18 @@ nano ~/meshcore/build-mups18.sh        # Nummer aus PRS=(…) löschen
 
 ## 8. Portierte Teile aktualisieren
 
-### PR #2670 (Branch `mu/pr-2670-ps18`)
+### PR #2670 (Branch `mu/pr-2670-ps19`)
 
 Meldung: `PR #2670 hat sich geändert: git log --oneline <alt>..refs/pr/2670`
 
 ```bash
 git log --oneline <alt>..refs/pr/2670            # was ist neu?
-git switch mu/pr-2670-ps18
+git switch mu/pr-2670-ps19
 git cherry-pick <neuer-commit>                   # einzeln übernehmen, Konflikte lösen
-git push origin mu/pr-2670-ps18
-nano ~/meshcore/build-mups18.sh                  # PORTED: "2670=<neuer Head-Hash>"
+git push origin mu/pr-2670-ps19
+nano ~/meshcore/build-mups19.sh                  # PORTED: "2670=<neuer Head-Hash>"
 git rev-parse refs/pr/2670                       # → neuer Head-Hash
-~/meshcore/build-mups18.sh
+~/meshcore/build-mups19.sh
 ```
 
 Nicht übernehmen: Änderungen am Noise-Floor-Median-Schätzer und RX-Desync-Watchdog
@@ -487,27 +492,31 @@ Median-Schätzer und RX-Desync-Watchdog nicht mehr (jetzt PR #2933). Unterschied
 
 **Neu in mups18-5:** Default `max.resend` wieder 2 wie im PR; der Port folgt PR-Head `29a1a0aa` (PORTED-Eintrag).
 Unterschiede zum PR nur noch der RXPS-Schutz, der Diagnose-Hook für `get resend.hops` (inkl. Ereignis „Resend
-verworfen“) und der Reset des Warte-Timers auf `mu/mups18-own`.
+verworfen“) und der Reset des Warte-Timers auf `mu/mups19-own`.
 
-### PR #3595 (Branch `mu/pr-3595-ps18`, neu ab mups18-4)
+### PR #3595 (Branch `mu/pr-3595-ps19`, neu ab mups18-4)
 
 Hand-Port, weil `ArduinoHelpers.h` in PowerSaving-v18 einen eigenen NRF52-Block hat (Uhrzeit über Soft-Reset,
 IoTThinks `a9845842`), der bleiben muss. PORTED-Eintrag `3595=1563e72a…` → Meldung bei neuen Commits im PR,
 dann wie bei #2670 von Hand nachziehen. Ist der PR in der Basis angekommen: Branch aus `OWN` und PORTED-Eintrag löschen.
 
-### Vorab übernommene Fixes (`mu/upstream-fixes-ps18`, neu ab mups18-4)
+### Vorab übernommene Fixes (nur mups18, `mu/upstream-fixes-ps18`)
+
+In mups19 entfallen: alle diese Fixes sind in MeshCore v1.19.0. Neue Einzel-Commits von upstream kommen über
+`CHERRY` in `build-mups19.sh`. Zur Erinnerung, wie es in mups18 war:
+
 
 - `mu/upstream-fixes-ps18`: Commits aus MeshCore `dev` (Liste in der Branch-Tabelle). Der Merge kollidiert mit PR #2834
   (Login-Zähler) in `simple_repeater/MyMesh.cpp`, `simple_room_server/MyMesh.cpp`, `simple_sensor/SensorMesh.cpp`,
   `ClientACL.h`; Lösung: Login nutzt `last_login_timestamp` (#2834) plus NULL-Prüfung (#3950), `last_activity` nach dem
   Block (sec patch), `ClientInfo` hat beide Felder `last_login_timestamp` und `last_req_timestamp`. rerere kennt die Lösung.
 - **Entfernen**, sobald der Inhalt in der Basis ist (neue offizielle Version bzw. neue PowerSaving-Basis): Branch aus `OWN`
-  in `build-mups18.sh` löschen, neu bauen, `MUPS18.md` anpassen. Ebenso die Cherry-Picks auf `mu/mups18-own`
+  in `build-mups19.sh` löschen, neu bauen, `MUPS19.md` anpassen. Ebenso die Cherry-Picks auf `mu/mups19-own`
   (`35379365` CLI-Puffer #3807, `483b310a` CC310), wenn eine neue Basis sie enthält.
-- Prüfen, ob schon enthalten: `git merge-base --is-ancestor <commit> iotthings/PowerSaving-v18 && echo drin`
+- Prüfen, ob schon enthalten: `git merge-base --is-ancestor <commit> <BASE> && echo drin`
   (bei Hand-Ports bzw. Squash-Merges den Diff vergleichen).
 
-### DMC-Paketfilter (Branch `mu/dmc-filter-ps18`)
+### DMC-Paketfilter (Branch `mu/dmc-filter-ps19`)
 
 Meldung: `dutch/dmc-dev: übernommene Dateien geändert: …`
 
@@ -520,17 +529,17 @@ Ein einfaches `git checkout dutch/dmc-dev -- <Dateien>` würde diese Änderungen
 
 ```bash
 git log --oneline <alt>..dutch/dmc-dev -- examples/simple_repeater docs/packet_filter_reference.md
-git switch mu/dmc-filter-ps18
+git switch mu/dmc-filter-ps19
 # je Datei einen 3-Wege-Merge: Basis = letzter portierter Dutch-Stand (<alt>), "ours" = unsere Datei, "theirs" = neuer Dutch-Stand
 for f in examples/simple_repeater/{Filter.h,Filter.cpp,FilterStats.h,Limiter.h,AdvertLimiter.h,MessageAge.h,MessageContent.h,PathBlock.h,SenderRules.h} docs/packet_filter_reference.md; do
   git show <alt>:$f > /tmp/base; git show dutch/dmc-dev:$f > /tmp/theirs
   git merge-file $f /tmp/base /tmp/theirs         # Konfliktmarker von Hand auflösen
 done
 git commit -am "Update DMC filter to dutch/dmc-dev $(git rev-parse --short dutch/dmc-dev)"
-git push origin mu/dmc-filter-ps18
-nano ~/meshcore/build-mups18.sh                  # TRACKED: neuen Hash eintragen
+git push origin mu/dmc-filter-ps19
+nano ~/meshcore/build-mups19.sh                  # TRACKED: neuen Hash eintragen
 git rev-parse dutch/dmc-dev                      # → neuer Hash
-~/meshcore/build-mups18.sh
+~/meshcore/build-mups19.sh
 ```
 
 Prüfen:
@@ -545,26 +554,32 @@ Prüfen:
 
 ## 9. Neue PowerSaving-Version
 
-Updates **innerhalb** von `PowerSaving-v18` kommen automatisch mit jedem `build-mups18.sh`
-(`BASE` wird bei jedem Lauf neu geholt).
+In mups19 ist `BASE` ein fester Commit (`Dev-PS19` `ecae0793`): neue IoTThinks-Commits kommen nur, wenn du `BASE`
+in `build-mups19.sh` änderst. Erscheint `PowerSaving-v19`, `BASE` darauf umstellen (Fetch-Eintrag wie unten).
 
-Wechsel auf eine neue Linie (z. B. `PowerSaving-v19`), so wie `mups18` aus `mups17` entstand:
+Wechsel auf eine neue Linie (z. B. `PowerSaving-v20`), so wie `mups19` aus `mups18` entstand (2026-12-20):
 
 ```bash
-git config --add remote.iotthings.fetch '+refs/heads/PowerSaving-v19:refs/remotes/iotthings/PowerSaving-v19'
+git config --add remote.iotthings.fetch '+refs/heads/PowerSaving-v20:refs/remotes/iotthings/PowerSaving-v20'
 git fetch iotthings
-git rev-list --left-right --count upstream/main...iotthings/PowerSaving-v19   # basiert auf main?
+git rev-list --left-right --count upstream/main...iotthings/PowerSaving-v20   # basiert auf main?
 ```
 
-Dann eine neue Firmware-Linie (`mups19`): Kopie von `build-mups18.sh` mit `BASE=iotthings/PowerSaving-v19`,
-`TARGET=mups19`, `MAIN_REF` auf den passenden Release-Commit, Port-Branches `mu/…-ps19` neu erstellen
-(Ports der Vorgängerlinie als Vorlage), `mc-build.sh`: Linie in `BUILD_BRANCHES` eintragen (die Version liest er aus dem Code).
+Dann eine neue Firmware-Linie (`mups20`): Kopie von `build-mups19.sh` mit neuem `BASE`,
+`TARGET=mups20`, Port-Branches `mu/…-ps20` neu erstellen, `mc-build.sh`: Linie in `BUILD_BRANCHES`
+eintragen (die Version liest er aus dem Code).
 
-Aus den Erfahrungen mit `mups18`:
+So wurden die Port-Branches für mups19 erstellt: je Branch der eigene Stand als **ein** Squash-Commit
+(`git commit-tree "<branch>^{tree}" -p <echter Abzweigpunkt>`), dann per `git cherry-pick` auf die neue Basis.
+Der Elternteil muss der echte Abzweigpunkt sein (bei den ps18-Branches `af23f950`, bei `mu/pr-3595-ps18`
+`3957b6f4`), sonst kommen alte Basisänderungen mit. Vorher alles herausnehmen, was die neue Basis schon hat
+(in mups19: LR1110-Airtime IoTThinks PR #54, #3807, CC310, `mu/upstream-fixes-ps18`).
+
+Aus den Erfahrungen mit `mups19`:
 
 - Prüfen, **was PowerSaving-vNN schon enthält** und was nicht – dort wurden Funktionen auch wieder entfernt.
   Beispiel: `outpath` (Antwortweg des Repeaters) fehlt in `PowerSaving-v18` (IoTThinks-Commit `eb1139ee` „Removed outpath“);
-  das Wiki von EasySkyMesh führt es noch auf (veraltet). In `mups18` kam `outpath` deshalb bis mups18-3 aus PR #2586;
+  das Wiki von EasySkyMesh führt es noch auf (veraltet). In `mups19` kam `outpath` deshalb bis mups18-3 aus PR #2586;
   seit PowerSaving-v18 `becf779d` (IoTThinks PR #28, inhaltlich identisch mit #2586) ist es wieder in der Basis, #2586 ist aus `PRS` gestrichen.
 - Jede Option, die der offizielle Code inzwischen selbst bietet, ersetzt den eigenen Code (in 18: `af`, `dutycycle`, `cad`,
   `max.resend`, `set pin`, `set wifi.*`). Eigene Duplikate entfernen statt mitschleppen.
@@ -585,7 +600,7 @@ nano <datei>                                # auflösen, Marker entfernen
 git add <datei>
 git -c core.editor=true cherry-pick --continue   # bei PRs
 # oder: git commit --no-edit                     # bei Merges (Branches, upstream/main)
-~/meshcore/build-mups18.sh                  # neu starten – rerere wendet die Lösung künftig selbst an
+~/meshcore/build-mups19.sh                  # neu starten – rerere wendet die Lösung künftig selbst an
 ```
 
 Abbrechen statt lösen:
@@ -600,10 +615,11 @@ Falsche Lösung gemerkt? (während der Konflikt ansteht)
 git rerere forget <datei>
 ```
 
-Bekannte, von `rerere` gemerkte Konflikte in `mups18` (Stand mups18-5-rc1): PR #1349 (`ArduinoHelpers.h`: beide Blöcke behalten;
+Bekannte, von `rerere` gemerkte Konflikte in `mups19` (Stand mups18-5-rc1): PR #1349 (`ArduinoHelpers.h`: beide Blöcke behalten;
 `CommonCLI.cpp`, clock sync/time: PR-Seite ohne `CommonGpsPrefs::onClockSetManually(*_sensors)`, das es in PowerSaving-v18 nicht gibt),
-PR #3260 (`simple_repeater/MyMesh.cpp`, wieder da, seit `outpath` aus der Basis kommt), der Branch `mu/pr-2670-ps18`
-(`companion_radio/MyMesh.cpp`) und der Branch `mu/upstream-fixes-ps18` (4 Dateien, siehe [Abschnitt 8](#8-portierte-teile-aktualisieren)).
+PR #3260 (`simple_repeater/MyMesh.cpp`, wieder da, seit `outpath` aus der Basis kommt), der Branch `mu/pr-2670-ps19`
+(`companion_radio/MyMesh.cpp`) und in mups18 der Branch `mu/upstream-fixes-ps18` (4 Dateien). In mups19 kennt rerere außerdem: #1349 (`ArduinoHelpers.h`), #2834
+(Login mit `last_login_timestamp` im PS19-shared_pw-Code), #3260, den 3595-Merge und den Merge von `mu/mups19-own`.
 Der frühere Konflikt von PR #2586 entfällt (PR gestrichen).
 
 Nach jeder neuen Lösung den rr-cache zum anderen Laptop übertragen: `~/meshcore/rr-cache-sync.sh export`
@@ -617,7 +633,7 @@ Merke: `.git/rr-cache` enthält die Lösungen – nur lokal, nicht auf GitHub.
 
 | Gerät | Datei | Zweck |
 |---|---|---|
-| ESP32 (Heltec V3) | `*-v1.18.0.mupsN.bin` | Update (Web-Flasher ohne "merged" oder OTA), Einstellungen bleiben |
+| ESP32 (Heltec V3) | `*-v1.19.0.mupsN.bin` | Update (Web-Flasher ohne "merged" oder OTA), Einstellungen bleiben |
 | ESP32 (Heltec V3) | `*-merged.bin` | Neuinstallation / Rettung; Web-Flasher löscht dabei den ganzen Flash |
 | nRF52 (RAK4631, SenseCAP Solar, T1000-E, Wio Tracker L1) | `*.zip` | Update per DFU (Web-Flasher seriell oder nRF Connect BLE) |
 | nRF52 (dieselben) | `*.uf2` | Update per Drag & Drop (Bootloader-Modus, meist Doppel-Reset) |
@@ -625,7 +641,7 @@ Merke: `.git/rr-cache` enthält die Lösungen – nur lokal, nicht auf GitHub.
 `.zip` und `.uf2` = gleiche Firmware, nur zwei Wege. Saubere Neuinstallation auf nRF52:
 vorher löschen (Web-Flasher "Erase" oder Rescue-CLI `erase`).
 
-Prüfen nach dem Flashen: `ver` → `v1.18.0.mupsN`.
+Prüfen nach dem Flashen: `ver` → `v1.19.0.mupsN`.
 
 Heltec V3 Companion: Die **BLE-Variante** enthält auch die WLAN-Schnittstelle (WLAN bleibt aus, bis eine SSID gesetzt ist);
 die **reine WLAN-Variante** hat kein BLE und Platzhalter `myssid` / `mypwd`. BLE lässt sich nicht dauerhaft abschalten
@@ -712,7 +728,7 @@ Geräte mit `ui-orig` (z. B. T1000-E): 3 s. Zu spät (> 8 s) löst derselbe lang
 **T1000-E (nur eine Taste), aus dem Code, nicht am Gerät getestet:** Hält man die Taste schon beim Start gedrückt (beim
 Einschalten nötig), ist sie für die Tastenlogik von Anfang an „gedrückt“ – ein Tastendruck wird erst erkannt, wenn man sie
 **loslässt und neu drückt**. Der neue Druck muss 3 s dauern und innerhalb der 8 s enden. Siehe auch
-[Fehlerbehebung](#14-fehlerbehebung). Der Tastencode ist in mups18 gleich wie im offiziellen v1.18.0 und in mups17
+[Fehlerbehebung](#14-fehlerbehebung). Der Tastencode ist in mups19 gleich wie im offiziellen v1.18.0 und in mups17
 (einziger Unterschied: Entprellzeit 20 ms statt 50 ms durch PR #3536).
 
 Alternative für den Duty Cycle ohne Rescue-CLI: `meshcore-cli <verbindung> set tuning 0,9000`.
@@ -722,10 +738,10 @@ Die Companion-CLI-Befehle in der Tabelle gehen auch ohne Rescue-Modus.
 `wifi_ssid`, `wifi_pwd`, `wifi_commit`, `wifi_show`, `wifi_clear` samt Datei `/wifi_config` gibt es **nicht mehr**.
 Nach einem Update von mups17 müssen die WLAN-Zugangsdaten neu gesetzt werden.
 
-### Update eines Companions von mups17 auf mups18
+### Update eines Companions von mups17 auf mups19
 
 Beide Linien speichern die Einstellungen in `/prefs.json` (Schlüssel/Wert). Neue Schlüssel erhalten ihre Standardwerte.
-**Getestet:** Ein Companion-Update von mups17 auf mups18 hat funktioniert (2026-10-28). Nach dem Update trotzdem prüfen: `get af`, `powersaving`, `get radio.rxps`, WLAN-Zugangsdaten neu setzen.
+**Getestet:** Ein Companion-Update von mups17 auf mups19 hat funktioniert (2026-10-28). Nach dem Update trotzdem prüfen: `get af`, `powersaving`, `get radio.rxps`, WLAN-Zugangsdaten neu setzen.
 
 ### WLAN-Companion beim Bauen (Alternative zur Rescue-CLI)
 
@@ -776,17 +792,17 @@ git tag -d <fremder-tag>                              # z. B. versehentlich geho
 
 | Symptom | Ursache / Lösung |
 |---|---|
-| `Your branch and 'origin/mups18' have diverged` | normal – `mups18` wird neu gebaut und per Force-Push überschrieben |
+| `Your branch and 'origin/mups19' have diverged` | normal – `mups19` wird neu gebaut und per Force-Push überschrieben |
 | `fatal: cannot switch branch in the middle of an am session` | `git am --abort`, Ursache prüfen (Patch evtl. schon eingespielt: `git log --oneline -5`) |
 | `git am` → `patch does not apply` | Patch ist (in älterer Fassung) schon drin oder Basis passt nicht → `git am --abort`, `git log` prüfen, ggf. alten Commit mit `git reset --hard HEAD~1` entfernen |
 | Skript: `Abbruch: Es läuft noch ein Merge/Cherry-Pick` | Konflikt zu Ende lösen ([10](#10-konflikte-lösen)) oder `--abort` |
 | Skript: `Abbruch: Tag … existiert bereits` | Tag erst löschen ([3](#3-release-tags)) oder nächste Nummer nehmen |
 | nRF52-Build: `'CFG_DEBUG' was not declared` | `DISABLE_DEBUG=0` in `mc-build.sh` |
-| `mc-build.sh`: `Ausgecheckt ist '…', erwartet 'mups18'` | `git switch mups18` |
+| `mc-build.sh`: `Ausgecheckt ist '…', erwartet 'mups19'` | `git switch mups19` |
 | Rescue-CLI-Modus kommt nicht | Taste zu spät (> 8 s nach Start) oder zu kurz gedrückt ([12](#12-geräte-konfigurieren)). T1000-E: Taste muss nach dem Einschalten **losgelassen und neu gedrückt** werden. Am 2026-10-28 ging es beim T1000-E zunächst nicht, später dann ohne Codeänderung (Ursache war offenbar die Bedienung/das Timing) |
-| `mc-build.sh` zeigt `dev-<hash>` statt `v1.18.0.mupsN` | `build-mups18.sh mups18-N` wurde nicht (vorher) ausgeführt, oder der Tag zeigt nicht auf `HEAD` ([2](#2-normaler-ablauf), [3](#3-release-tags)) |
+| `mc-build.sh` zeigt `dev-<hash>` statt `v1.19.0.mupsN` | `build-mups19.sh mups19-N` wurde nicht (vorher) ausgeführt, oder der Tag zeigt nicht auf `HEAD` ([2](#2-normaler-ablauf), [3](#3-release-tags)) |
 | WLAN-Companion verbindet nach dem Update nicht mehr | Zugangsdaten gingen verloren: `set wifi.ssid …`, `set wifi.pwd …`, Neustart |
-| Befehl `get pin` / `wifi_ssid` unbekannt | gibt es in mups18 nicht mehr (siehe [12](#12-geräte-konfigurieren)) |
+| Befehl `get pin` / `wifi_ssid` unbekannt | gibt es in mups19 nicht mehr (siehe [12](#12-geräte-konfigurieren)) |
 | `strings` nicht gefunden | `sudo apt install binutils`; Alternative: `grep -a` |
 | Veröffentlichtes Release zeigt Tag `untagged-<hex>` | beim Publish per API fehlte `tag_name` → Release umhängen, Platzhalter-Tag löschen ([4](#4-github-release)) |
 | `gh release view --json isLatest` → unknown field | Feld gibt es nicht; `publishedAt` und `gh api repos/m0urs/MeshCore/releases/latest --jq .tag_name` nutzen |
@@ -813,8 +829,8 @@ python3 ~/git/meshcore-local-flasher/setup_local_flasher.py --refresh --fw-dir ~
 Fehlende Originale holen (ebenfalls aus `~`): `python3 ~/git/meshcore-local-flasher/download_firmware.py --add <Text>`
 (`<Text>` = Teil des Gerätenamens).
 
-Danach die Seite im Browser neu laden. Im Dropdown erscheinen mups-Releases als `MUPS v1.18.0.mupsN`, Pre-Releases als
-`MUPS-rc v1.18.0.mupsN-rcM`, Testbuilds als `MUPS-dev v1.18.0.dev-<hash>`, offizielle Firmware als `Original v1.18.0-<hash>`.
+Danach die Seite im Browser neu laden. Im Dropdown erscheinen mups-Releases als `MUPS v1.19.0.mupsN`, Pre-Releases als
+`MUPS-rc v1.19.0.mupsN-rcM`, Testbuilds als `MUPS-dev v1.19.0.dev-<hash>`, offizielle Firmware als `Original v1.18.0-<hash>`.
 Die Ordnerstruktur in `Firmware-MU` ist egal, nur die Dateinamen zählen; die nRF52-Hilfsdateien (Erase, Bootloader)
 müssen im obersten Verzeichnis liegen. Alle Details (Optionen, Offline-Betrieb, Umzug auf eine andere Maschine,
 Originale automatisch laden): `README.md` im Repo `m0urs/meshcore-local-flasher` (lokal `~/git/meshcore-local-flasher`).

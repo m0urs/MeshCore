@@ -1,6 +1,6 @@
-# mups18 – diagnosing receive errors, channel access and resends (Repeater)
+# mups19 – diagnosing receive errors, channel access and resends (Repeater)
 
-Part of the documentation of [mups18](MUPS18.md); all commands in brief: [MUPS18-COMMANDS.md](MUPS18-COMMANDS.md).
+Part of the documentation of [mups19](MUPS19.md); all commands in brief: [MUPS19-COMMANDS.md](MUPS19-COMMANDS.md).
 
 These commands exist only in the repeater firmware and also work remotely
 (from the app's command line); the `stats-*` commands are serial only. They
@@ -19,7 +19,7 @@ read failed are errors:
 | `ok` | Frames received correctly |
 | `crc` | Frames the driver reported as CRC mismatch. Split into `pay`, `hdr`, `unk` (see below) |
 | `pay` | **Payload CRC error**: the LoRa header was valid, the data part was damaged. Typical for weak signals, collisions with other transmitters and interference during the frame |
-| `hdr` | **Header error**: the chip could not decode a valid LoRa header. Rare (a few per thousand) because the chip usually does not report such frames at all |
+| `hdr` | **Header error**: the chip could not decode a valid LoRa header. Rare (a few per thousand) because the chip usually does not report such frames at all. Since mups19 (MeshCore v1.19.0) a frame whose header says "no CRC" also counts here: every MeshCore packet carries a CRC, so such a header is damaged |
 | `unk` | The chip could not say whether it was payload or header (chips without interrupt flags). Stays `0` on SX126x |
 | `other` | Other read errors (for example `-705` = SPI timeout); `(last <code>)` shows the RadioLib code of the latest one, `0` = none. A value above 0 points to a hardware or wiring problem and not to radio interference |
 | `err share` | `(crc + other) * 100 / (ok + crc + other)`, rounded **down** to whole percent (11.9 % is shown as 11 %) |
