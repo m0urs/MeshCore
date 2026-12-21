@@ -51,7 +51,7 @@ als **„(aus dem Code, nicht am Gerät getestet)“** dabei.
 `mups19` entsteht so (Reihenfolge im Skript):
 
 ```
-BASE = ecae0793 (iotthings/Dev-PS19, v1.19.0; es gibt noch kein PowerSaving-v19)
+BASE = ecae0793 (iotthings/Dev-PS19, v1.19.0; Umstellung auf PowerSaving-v19 offen)
   (MERGE_MAIN=no: kein Merge von upstream/main, v1.19.0 steckt schon in der Basis)
   + PRs aus PRS=(1349 2834 3260 3536)   (je ein Squash-Commit)
   + CHERRY=(a90341d9)                   (einzelne upstream-Commits, hier PR #3938 GDFU)
@@ -70,8 +70,8 @@ BASE = ecae0793 (iotthings/Dev-PS19, v1.19.0; es gibt noch kein PowerSaving-v19)
 | `dutch` | Dutch-MeshCore/MeshCore | nur `dmc-dev`, ohne Tags |
 | `usrflo` | usrflo/MeshCore | nichts bei `fetch --all` (`skipFetchAll`) |
 
-**Neu in 19:** `BASE` ist ein fester Commit von `Dev-PS19` (`ecae0793`), weil es noch keinen
-Release-Branch `PowerSaving-v19` gibt; neue IoTThinks-Commits kommen nur, wenn du `BASE` änderst.
+**Neu in 19:** `BASE` ist ein fester Commit von `Dev-PS19` (`ecae0793`). Den Release-Branch
+`PowerSaving-v19` gibt es inzwischen, die Umstellung ist offen; neue IoTThinks-Commits kommen nur, wenn du `BASE` änderst.
 Mit `MERGE_MAIN=no` wird `MAIN_REF` nicht gemerged. `do_pr` nimmt als Basis des PR-Squashs den neueren
 Merge-Base von `upstream/dev` und `upstream/main` (PR #3536 zielt auf `main`).
 
@@ -555,7 +555,9 @@ Prüfen:
 ## 9. Neue PowerSaving-Version
 
 In mups19 ist `BASE` ein fester Commit (`Dev-PS19` `ecae0793`): neue IoTThinks-Commits kommen nur, wenn du `BASE`
-in `build-mups19.sh` änderst. Erscheint `PowerSaving-v19`, `BASE` darauf umstellen (Fetch-Eintrag wie unten).
+in `build-mups19.sh` änderst. `PowerSaving-v19` gibt es inzwischen, die Umstellung von `BASE` ist offen
+(Fetch-Eintrag wie unten). Am 2026-12-21 waren die Branches auseinandergelaufen (`PowerSaving-v19` 3 Commits vor,
+4 hinter `Dev-PS19`): vorher prüfen, was fehlt.
 
 Wechsel auf eine neue Linie (z. B. `PowerSaving-v20`), so wie `mups19` aus `mups18` entstand (2026-12-20):
 
