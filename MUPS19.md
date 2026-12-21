@@ -34,7 +34,7 @@ rebuild – never commit to it directly. Releases are git tags `mups19-<n>`, pre
 
 | Layer | Source | How it gets in | Notes |
 |---|---|---|---|
-| Base | [IoTThinks/MeshCore `Dev-PS19`](https://github.com/IoTThinks/MeshCore/tree/Dev-PS19), pinned to `ecae0793` | branch base | RX duty-cycle power saving for all roles, based on MeshCore v1.19.0. There is no `PowerSaving-v19` branch yet; mups19 uses the development branch at a fixed commit |
+| Base | [IoTThinks/MeshCore `Dev-PS19`](https://github.com/IoTThinks/MeshCore/tree/Dev-PS19), pinned to `ecae0793` | branch base | RX duty-cycle power saving for all roles, based on MeshCore v1.19.0. mups19 uses the development branch at a fixed commit and has not been switched to the `PowerSaving-v19` branch yet |
 | PR #1349 | [Allow setting RTC clock backwards, fix elapsed-time underflow](https://github.com/meshcore-dev/MeshCore/pull/1349) | squashed cherry-pick | – |
 | PR #2834 | [Separate replay counters for login and messages](https://github.com/meshcore-dev/MeshCore/pull/2834) | squashed cherry-pick | repeater / room server / sensor |
 | PR #3260 | [Send flood ACK on DM retries](https://github.com/meshcore-dev/MeshCore/pull/3260) | squashed cherry-pick | – |
