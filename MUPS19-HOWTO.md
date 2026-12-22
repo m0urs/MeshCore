@@ -111,7 +111,7 @@ git switch mups19
 
 - **Reihenfolge einhalten:** erst `build-mups19.sh` (ggf. mit Tag), dann `mc-build.sh`. Wird das Skript
   vergessen, baut `mc-build.sh` den alten Stand – erkennbar an der Kopfzeile des Menüs
-  (z. B. `dev-<hash>` statt `v1.18.0.mups1`).
+  (z. B. `dev-<hash>` statt `v1.19.0.mups1`).
 - Ohne Tag auf dem Commit heißt die Firmware `v1.19.0.dev-<hash>` (Testbuild).
 - Mit Tag `mups19-N` auf dem Commit heißt sie `v1.19.0.mupsN` (Release).
 - `mc-build.sh` bricht ab, wenn nicht `mups17` oder `mups19` ausgecheckt ist oder es uncommittete Änderungen gibt (Liste `BUILD_BRANCHES` im Skript).
@@ -281,7 +281,7 @@ gh api repos/m0urs/MeshCore/releases/latest --jq .tag_name     # → mups19-N
 Vor einem Release kann ein getesteter Stand als **Pre-Release** veröffentlicht werden, damit andere ihn testen.
 Erstmals so gemacht mit `mups18-5-rc1` (2026-12-02).
 
-- **Tag:** `mups19-<N>-rc<M>` → Firmware `v1.18.0.mups<N>-rc<M>` (`mc-build.sh`; steht auf demselben Commit auch
+- **Tag:** `mups19-<N>-rc<M>` → Firmware `v1.19.0.mups<N>-rc<M>` (`mc-build.sh`; steht auf demselben Commit auch
   `mups19-<N>`, gewinnt der Release-Tag). `build-mups19.sh` nimmt nur `mups19-<N>` oder `mups19-<N>-rc<M>` an.
 - **Jede Änderung am Build = neuer rc** (`rc2`, `rc3` …), nie ein rc überschreiben. Ältere rc-Releases werden
   gelöscht, sobald es ein neueres gibt (Entscheidung Michael).
@@ -298,19 +298,19 @@ git tag -a mups19-N-rcM <commit> -m "Pre-release mups19-N-rcM"
 git push origin mups19-N-rcM
 #    alternativ neu bauen und taggen: ~/meshcore/build-mups19.sh mups19-N-rcM
 
-# 2. alle Modelle bauen: ~/meshcore/mc-build.sh, Kopf zeigt v1.18.0.mups5-rc1, Menü 1
+# 2. alle Modelle bauen: ~/meshcore/mc-build.sh, Kopf zeigt v1.19.0.mupsN-rcM, Menü 1
 #    (Upload-Angebot meldet "kein sichtbares Release" – gewollt, Dateien kommen in Schritt 4)
 
-# 3. prüfen: 58 Dateien, WLAN-Image nur mit Platzhaltern (myssid 2x, mypwd 1x wie bei mups18-4)
+# 3. prüfen: 58 Dateien, WLAN-Image nur mit Platzhaltern (myssid 2x, mypwd 1x)
 cd ~/meshcore/Firmware-MU
-ls */*-v1.18.0.mups5-rc1.bin */*-v1.18.0.mups5-rc1-merged.bin */*-v1.18.0.mups5-rc1.zip */*-v1.18.0.mups5-rc1.uf2 | wc -l
-strings Heltec_v3_companion_radio_wifi/Heltec_v3_companion_radio_wifi-v1.18.0.mups5-rc1.bin | grep -n -x -e myssid -e mypwd
+ls */*-v1.19.0.mupsN-rcM.bin */*-v1.19.0.mupsN-rcM-merged.bin */*-v1.19.0.mupsN-rcM.zip */*-v1.19.0.mupsN-rcM.uf2 | wc -l
+strings Heltec_v3_companion_radio_wifi/Heltec_v3_companion_radio_wifi-v1.19.0.mupsN-rcM.bin | grep -n -x -e myssid -e mypwd
 
 # 4. Entwurf mit allen Dateien anlegen (gibt eine Adresse .../releases/tag/untagged-<hex> aus)
-gh release create mups18-5-rc1 --repo m0urs/MeshCore --verify-tag --draft --prerelease \
-  --title "mups18-5-rc1 – MeshCore v1.18.0.mups5-rc1 (pre-release)" \
-  --notes-file ~/meshcore/claude/release-mups18-5-rc1.md \
-  */*-v1.18.0.mups5-rc1.bin */*-v1.18.0.mups5-rc1-merged.bin */*-v1.18.0.mups5-rc1.zip */*-v1.18.0.mups5-rc1.uf2
+gh release create mups19-N-rcM --repo m0urs/MeshCore --verify-tag --draft --prerelease \
+  --title "mups19-N-rcM – MeshCore v1.19.0.mupsN-rcM (pre-release)" \
+  --notes-file ~/meshcore/claude/release-mups19-N-rcM.md \
+  */*-v1.19.0.mupsN-rcM.bin */*-v1.19.0.mupsN-rcM-merged.bin */*-v1.19.0.mupsN-rcM.zip */*-v1.19.0.mupsN-rcM.uf2
 
 # 5. Entwurf über die ausgegebene untagged-Adresse finden und prüfen (ID, assets=58)
 gh api repos/m0urs/MeshCore/releases/tags/untagged-<hex> \
@@ -318,7 +318,7 @@ gh api repos/m0urs/MeshCore/releases/tags/untagged-<hex> \
 
 # 6. veröffentlichen – tag_name immer mitgeben, nicht Latest
 gh api -X PATCH repos/m0urs/MeshCore/releases/<ID> \
-  -F draft=false -F prerelease=true -f make_latest=false -f tag_name=mups18-5-rc1 \
+  -F draft=false -F prerelease=true -f make_latest=false -f tag_name=mups19-N-rcM \
   --jq '"\(.tag_name) draft=\(.draft) prerelease=\(.prerelease) \(.html_url)"'
 git ls-remote --tags origin 'untagged*'                        # muss leer sein
 gh api repos/m0urs/MeshCore/releases/latest --jq .tag_name     # muss das letzte stabile Release bleiben
@@ -333,9 +333,9 @@ die ID findet ihn. Deshalb nicht vorschnell einen zweiten Entwurf anlegen.
 Altes rc-Release löschen, wenn ein neueres veröffentlicht ist (Release, dann Tag):
 
 ```bash
-gh api repos/m0urs/MeshCore/releases/tags/mups18-5-rc1 --jq '"\(.id) \(.tag_name) prerelease=\(.prerelease)"'
+gh api repos/m0urs/MeshCore/releases/tags/mups19-N-rcM --jq '"\(.id) \(.tag_name) prerelease=\(.prerelease)"'
 gh api -X DELETE repos/m0urs/MeshCore/releases/<ID>
-git push origin :refs/tags/mups18-5-rc1 && git tag -d mups18-5-rc1
+git push origin :refs/tags/mups19-N-rcM && git tag -d mups19-N-rcM
 ```
 
 Lokale Dateien alter rc-Builds räumt `mc-build.sh` Menü 6 auf (neuester RC je Modell bleibt).
