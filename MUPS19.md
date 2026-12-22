@@ -6,7 +6,7 @@ rebuild – never commit to it directly. Releases are git tags `mups19-<n>`, pre
 `mups19-<n>-rc<m>`; the firmware reports them as `v1.19.0.mups<n>` / `v1.19.0.mups<n>-rc<m>`
 (test builds: `v1.19.0.dev-<hash>`).
 
-> **Status:** first pre-release `mups19-1-rc1` (see [Release history](#release-history)).
+> **Status:** first stable release `mups19-1` (see [Release history](#release-history)).
 > mups18 (MeshCore v1.18.0) is no longer developed; its documents are in the tag `mups18-6`.
 
 **Further documents:**
@@ -34,7 +34,7 @@ rebuild – never commit to it directly. Releases are git tags `mups19-<n>`, pre
 
 | Layer | Source | How it gets in | Notes |
 |---|---|---|---|
-| Base | [IoTThinks/MeshCore `Dev-PS19`](https://github.com/IoTThinks/MeshCore/tree/Dev-PS19), pinned to `ecae0793` | branch base | RX duty-cycle power saving for all roles, based on MeshCore v1.19.0. mups19 uses the development branch at a fixed commit and has not been switched to the `PowerSaving-v19` branch yet |
+| Base | [IoTThinks/MeshCore `Dev-PS19`](https://github.com/IoTThinks/MeshCore/tree/Dev-PS19), pinned to `ecae0793` | branch base | RX duty-cycle power saving for all roles, based on MeshCore v1.19.0. This commit has the same code as the release branch `PowerSaving-v19` (`373bb2f6`) plus the LR1110 airtime fix for the T1000-E (IoTThinks PR #54), which the release branch does not contain yet |
 | PR #1349 | [Allow setting RTC clock backwards, fix elapsed-time underflow](https://github.com/meshcore-dev/MeshCore/pull/1349) | squashed cherry-pick | – |
 | PR #2834 | [Separate replay counters for login and messages](https://github.com/meshcore-dev/MeshCore/pull/2834) | squashed cherry-pick | repeater / room server / sensor |
 | PR #3260 | [Send flood ACK on DM retries](https://github.com/meshcore-dev/MeshCore/pull/3260) | squashed cherry-pick | – |
@@ -193,6 +193,9 @@ The authors of the other pull requests are listed with the links in the table ab
   forwarding is now called `batcontrol` ([docs/battery_control.md](docs/battery_control.md)).
 - **Settings survive the update from mups18.** mups18 and mups19 store their settings in the same
   format (`/prefs.json`); mups19 only adds new entries. As always: back up the private key first.
+- **Power saving after an update:** stored settings win over the new defaults, also when you come from another
+  firmware. Check `powersaving`, `get radio.rxps` and, with a GPS, `gps period`. `gps period 24h` (repeater) or
+  `gps period 15m` (companion) lets the GPS sleep between fixes; the command also switches the GPS on.
 - **`get uptime` (all roles, [#37](https://github.com/m0urs/MeshCore/issues/37)):** shows the uptime,
   for example `> 3d 4h 12m 5s (274325 s)`. Repeater and room server use the wrap-safe counter of
   PR #3595; the companion shows the same value as its display.
@@ -284,6 +287,7 @@ Set in `examples/simple_repeater/MyMesh.cpp`, block `// ---- mups: own defaults`
 
 | Tag | Date | Base / changes |
 |---|---|---|
+| `mups19-1` | 2026-12 | First stable mups19. Same firmware code as `mups19-1-rc1`, documentation updated. |
 | `mups19-1-rc1` | 2026-12-20 | IoTThinks `Dev-PS19` `ecae0793` (MeshCore v1.19.0) + PR #1349, #2834, #3260, #3536, #3938 + PR #2670 + PR #3595 + DMC packet filter `26f5c08e` + mesh clock sync + airtime reserve + own defaults and diagnostics. New: `get uptime`, `clear guest.password`, filter lists in pages, SenseCAP Solar repeater without white LED heartbeat. |
 
 mups18 releases (`mups18-1` to `mups18-6`, MeshCore v1.18.0): see `MUPS18.md` in the tag `mups18-6`.
