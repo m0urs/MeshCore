@@ -287,7 +287,7 @@ Set in `examples/simple_repeater/MyMesh.cpp`, block `// ---- mups: own defaults`
 
 | Tag | Date | Base / changes |
 |---|---|---|
-| `mups19-1` | 2026-12 | First stable mups19. Same firmware code as `mups19-1-rc1`, documentation updated. |
+| `mups19-1` | 2026-12-22 | First stable mups19. Same firmware code as `mups19-1-rc1`, documentation updated. |
 | `mups19-1-rc1` | 2026-12-20 | IoTThinks `Dev-PS19` `ecae0793` (MeshCore v1.19.0) + PR #1349, #2834, #3260, #3536, #3938 + PR #2670 + PR #3595 + DMC packet filter `26f5c08e` + mesh clock sync + airtime reserve + own defaults and diagnostics. New: `get uptime`, `clear guest.password`, filter lists in pages, SenseCAP Solar repeater without white LED heartbeat. |
 
 mups18 releases (`mups18-1` to `mups18-6`, MeshCore v1.18.0): see `MUPS18.md` in the tag `mups18-6`.
