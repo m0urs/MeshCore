@@ -38,10 +38,10 @@ The filter is **disabled by default**. All defaults are listed under
 > check with `filter dryrun`.
 
 This is the filter of [Dutch-MeshCore](https://github.com/Dutch-MeshCore/MeshCore)
-(`dmc-dev`, state `e10bd6e3`) with additions of mups, marked "(mups)". The
+(`dmc-dev`, state `26f5c08e`) with additions of mups, marked "(mups)". The
 `filter path mode` and the hop limit per channel follow ideas of
 [marcelverdult/meshcore_filter](https://github.com/marcelverdult/meshcore_filter);
-the hop filter is taken over from that project. The packet filter of PowerSaving-v18
+the hop filter is taken over from that project. The packet filter of PowerSaving
 is switched off in mups (both use the command `filter`), so `docs/packet_filter.md`
 and `docs/packet_filter_builder.html` do **not** apply.
 
@@ -49,7 +49,7 @@ Not taken over from `dmc-dev`, as they are outside the repeater packet filter:
 `dc.gate` / true TX duty window, the region fix for transport code 0, the companion
 receive filter, companion SNMP / OTA, fleet jobs, `radio2`, `cpu.freq`, the LoRa
 firmware update design, and Dutch's battery gate and receive duty cycle
-(PowerSaving-v18 has its own commands for those two: `battery`, `radio.rxps`).
+(PowerSaving has its own commands for those two: `batcontrol`, `radio.rxps`).
 
 Direct-routed packets bypass the filter, except the full-key rules, and the
 per-flow limits when `filter flow direct on` puts them under those. Priority packets involving known ACL contacts
@@ -862,7 +862,7 @@ Three commands look at the path of a flood packet. They answer different questio
 | Question | Is repeater X in the path? | Is repeater X (or the pair X, Y) at a certain **place** in the path? | **How far** has a packet of this type travelled? |
 | Example | `filter path add a1b2c3` | `filter hop add a1b2c3` | `filter hops 00 5` |
 | A rule names | 1–4 bytes of a key (2–8 hex digits) | one or two repeaters, at least 3 bytes each (6 hex digits) | a packet type and a number (0–64, 64 = no limit) |
-| Number of rules | 8 prefixes | 8 rules | one limit per packet type |
+| Number of rules | 16 prefixes | 8 rules | one limit per packet type |
 | Place in the path | anywhere (mode `any`) or last entry (mode `last`) | `end` (default), `start`, `path` (pair anywhere) | – |
 | What a hit does | mode `any`: not forwarded, but marked as seen. Mode `last`: not taken in at all | not taken in at all | not forwarded (the repeater still processes it) |
 | Same message over another path | `any`: lost as a duplicate. `last`: accepted | accepted | lost as a duplicate |
@@ -881,11 +881,11 @@ exempt.
 | ignore a **neighbour** | `filter hop add <A>` |
 | ignore floods that **start** at a repeater, or that passed a **pair** of repeaters | `filter hop add start …` / `filter hop add [path] <A>,<B>` |
 | not forward anything that passed **one repeater, wherever** it is in the path | `filter path add <hex>` (mode `any`) |
-| block by a **1 or 2 byte** ID, or hit **only** paths wide enough for the whole prefix | `filter path add <hex>` (mode `any`) |
+| block by a **1 or 2 byte** ID, or never hit 1-byte paths with a longer ID | `filter path add <hex>` (mode `any`) |
 | limit **how far** packets of a type travel | `filter hops <type> <n>` |
 
 **`filter path mode last` is not needed for new rules.** `filter hop add <A>` does the
-same job, and also catches 1 and 2 byte paths. The mode stays for setups made with
+same job, and also catches 1-byte paths. The mode stays for setups made with
 `mups18-4`. It applies to **all** `filter path` rules at once.
 
 To move a 3-byte rule from `mode last` to the hop filter:
@@ -895,7 +895,7 @@ filter hop add a1b2c3
 filter path remove a1b2c3
 ```
 
-Note that the new rule also hits shorter paths (see the table below). Switch back with
+Note that the new rule also hits 1-byte paths (see the table below). Switch back with
 `filter path mode any` only when the remaining `filter path` rules may match
 **anywhere** in a path, because from then on they block more than before.
 
@@ -917,7 +917,7 @@ The **sender** of a flood decides whether each entry has 1, 2 or 3 bytes. This m
 
 | Rule | 3-byte path | 2-byte path | 1-byte path |
 |---|---|---|---|
-| `filter path add a1b2c3` | hits A | never hits | never hits |
+| `filter path add a1b2c3` | hits A | compares `a1b2` | never hits |
 | `filter path add a1` | hits A **and every other repeater starting with `a1`** | same | same |
 | `filter hop add a1b2c3` | hits A | compares `a1b2` | compares `a1` (hits others starting with `a1` too) |
 
@@ -941,7 +941,7 @@ filter path mode any
 filter path add a1b2c3
 ```
 
-With a 3-byte prefix this only catches 3-byte floods. `filter path add a1` catches all
+With a 3-byte prefix this catches 3-byte and 2-byte floods. `filter path add a1` catches all
 path sizes, but also every other repeater whose key starts with `a1`. `filter hop`
 cannot do this for a single repeater (`path` needs two).
 
@@ -1053,6 +1053,10 @@ Two things to know:
   prefix (`A1`) as well, knowing it drops every repeater starting with `A1`;
   or drop 1-byte traffic altogether with `filter hash 2`.
 
+Up to mups18 a prefix longer than the path entries never matched. Since mups19
+stored prefixes of 3 or 4 bytes also hit shorter entries as described above, so
+they can drop more than before the update.
+
 Drops per prefix are reported by `filter stats path`.
 
 ## Path mode (mups)
@@ -1071,7 +1075,7 @@ filter path mode last
 
 > **For new rules about a neighbour use the [Hop filter](#hop-filter-mups):**
 > `filter hop add <A>` does the same as mode `last`, and also catches paths with
-> 1 and 2 byte entries. Mode `last` stays for existing setups. Use `filter path`
+> 1-byte entries. Mode `last` stays for existing setups. Use `filter path`
 > (mode `any`) to stop forwarding everything that passed a repeater **anywhere**
 > in the path, which the hop filter cannot do for a single repeater.
 
@@ -1091,8 +1095,8 @@ you another way:
   and packets heard straight from their originator (empty path) are never
   dropped by this check.
 * Dry-run applies: in dry-run the drop is counted, the packet is taken in.
-* The prefix rules above apply unchanged (aligned to the packet's hash size,
-  a prefix longer than the hash size never matches).
+* The prefix rules above apply unchanged: a longer prefix also matches a 2- or
+  3-byte entry equal to its first bytes, but never a 1-byte entry.
 
 The mode is stored in `/filter_mups` (see [Persistent Configuration](#persistent-configuration)).
 

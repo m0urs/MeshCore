@@ -112,18 +112,11 @@ public:
   }
 
   // Index of the first blocked prefix that matches the LAST path entry, or -1.
-  // Same matching rules as FilterPath::findMatch(): a prefix is compared with the
-  // start of a whole entry, and a prefix longer than the packet's hash size never matches.
+  // Uses FilterPath::findMatch() on that one entry, so both path modes match alike.
   static int findLastHop(const uint8_t* path, uint8_t hash_size, uint8_t hash_count,
                          const PathPrefix* list, int count) {
-    if (path == nullptr || list == nullptr || hash_size == 0 || hash_count == 0) return -1;
-    const uint8_t* last = path + (size_t)(hash_count - 1) * hash_size;
-    for (int s = 0; s < count; s++) {
-      const PathPrefix& p = list[s];
-      if (p.len == 0 || p.len > hash_size) continue;
-      if (memcmp(last, p.bytes, p.len) == 0) return s;
-    }
-    return -1;
+    if (path == nullptr || hash_count == 0) return -1;
+    return FilterPath::findMatch(path + (size_t)(hash_count - 1) * hash_size, hash_size, 1, list, count);
   }
 
   // A channel name starting with "0x" is meant as a hash byte, valid or not.
