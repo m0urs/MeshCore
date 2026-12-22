@@ -600,7 +600,7 @@ Refer to the node's manual for the correct settings to use.
 **Parameters:**
 - `value`: Maximum number of resend attempts for direct-routed packets (0–3). `0` disables resending entirely.
 
-**Default:** `3` in mups; PR #2670 uses `2`
+**Default:** `2`
 
 ---
 
