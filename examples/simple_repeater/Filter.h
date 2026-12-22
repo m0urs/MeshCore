@@ -2,6 +2,8 @@
 
 #include "Mesh.h"
 
+#include <new>   // mups: placement new in resetPrefs()
+
 #include <helpers/AdvertDataHelpers.h>
 #include <helpers/ClientACL.h>
 #include <helpers/TxtDataHelpers.h>
@@ -250,7 +252,9 @@ public:
   }
   void setRadio(mesh::Radio *radio) { _radio = radio; }
   void resetPrefs(void) {
-    _prefs = FilterPrefs();
+    // mups: reset in place. "_prefs = FilterPrefs()" puts a temporary of 3.3 KB on the
+    // stack, which overflows the 4 KB loop task stack on nRF52.
+    new (&_prefs) FilterPrefs();
     mupsFilterDefaults(_prefs);   // mups
     _advert.setWindowHours(0);
     _advert.clear();
