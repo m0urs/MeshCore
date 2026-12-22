@@ -142,7 +142,7 @@ Am Ende von `build-mups19.sh` erscheint ggf. ein **HINWEIS**, wenn sich ein port
 
 ## 3. Release-Tags
 
-Schema: Tag `mups18-1`, `mups18-2`, … → Firmware-Version `v1.18.0.mups1`, `v1.18.0.mups2`, …
+Schema: Tag `mups19-1`, `mups19-2`, … → Firmware-Version `v1.19.0.mups1`, `v1.19.0.mups2`, …
 Erst testen, dann taggen.
 
 ### Vorhandene Tags anzeigen
@@ -150,35 +150,33 @@ Erst testen, dann taggen.
 ```bash
 git tag -l 'mups19-*'                      # lokal
 git ls-remote --tags origin 'mups19-*'     # auf GitHub
-git log --oneline -1 mups18-1              # auf welchen Commit zeigt der Tag?
+git log --oneline -1 mups19-1              # auf welchen Commit zeigt der Tag?
 ```
 
-### Neues Release taggen (Beispiel `mups18-2`)
+### Neues Release taggen (Beispiel `mups19-2`)
 
 ```bash
 cd ~/meshcore/MeshCore
 
 # 1. Release-Historie in MUPS19.md ergänzen (neue Zeile unter "Release history"; Statusblock oben mit anpassen)
 git switch mu/mups19-own
-nano MUPS19.md                             # Zeile: | `mups18-2` | 2026-11-01 | was ist neu |
-git commit -am "mups: release mups18-2"
+nano MUPS19.md                             # Zeile: | `mups19-2` | <Datum> | was ist neu |
+git commit -am "mups: release mups19-2"
 git push origin mu/mups19-own
 
 # 2. mups19 neu bauen UND taggen (Skript setzt + pusht den Tag)
-~/meshcore/build-mups19.sh mups18-2
+~/meshcore/build-mups19.sh mups19-2
 
 # 3. Release-Firmware bauen
 git switch mups19
-~/meshcore/mc-build.sh                     # Kopfzeile muss "v1.18.0.mups2 (Tag mups18-2)" zeigen
+~/meshcore/mc-build.sh                     # Kopfzeile muss "v1.19.0.mups2 (Tag mups19-2)" zeigen
 ```
-
-Erstes Release der Linie war `mups18-1` (2026-10-28, Tag auf `04f070ae`).
 
 ### Tag löschen
 
 ```bash
-git tag -d mups18-2                        # lokal
-git push origin :refs/tags/mups18-2        # auf GitHub
+git tag -d mups19-2                        # lokal
+git push origin :refs/tags/mups19-2        # auf GitHub
 ```
 
 Ein evtl. GitHub-Release zu dem Tag wird dabei zum "Draft" bzw. muss separat gelöscht werden.
@@ -186,8 +184,8 @@ Ein evtl. GitHub-Release zu dem Tag wird dabei zum "Draft" bzw. muss separat gel
 ### Tag neu setzen (z. B. nach einem Fix, solange noch niemand die Firmware hat)
 
 ```bash
-git tag -d mups18-2 && git push origin :refs/tags/mups18-2
-~/meshcore/build-mups19.sh mups18-2
+git tag -d mups19-2 && git push origin :refs/tags/mups19-2
+~/meshcore/build-mups19.sh mups19-2
 ```
 
 Ist die Firmware schon verteilt: **nicht** neu setzen, sondern die nächste Nummer nehmen.
@@ -198,8 +196,8 @@ Schon bei `mups18-1` musste der Tag einmal neu gesetzt werden (Filter-Update nac
 
 ```bash
 git switch mups19
-git tag -a mups18-2 -m "Release mups18-2"
-git push origin mups18-2
+git tag -a mups19-2 -m "Release mups19-2"
+git push origin mups19-2
 ```
 
 > Jeder Lauf von `build-mups19.sh` erzeugt neue Merge-Commits. Danach zeigt der Tag nicht mehr
@@ -296,9 +294,9 @@ Ablauf:
 ```bash
 # 1. getesteten Stand taggen (ohne Neubau; build-mups19.sh würde neue Upstream-Stände holen)
 cd ~/meshcore/MeshCore && git switch mups19
-git tag -a mups18-5-rc1 <commit> -m "Pre-release mups18-5-rc1"
-git push origin mups18-5-rc1
-#    alternativ neu bauen und taggen: ~/meshcore/build-mups19.sh mups18-5-rc2
+git tag -a mups19-N-rcM <commit> -m "Pre-release mups19-N-rcM"
+git push origin mups19-N-rcM
+#    alternativ neu bauen und taggen: ~/meshcore/build-mups19.sh mups19-N-rcM
 
 # 2. alle Modelle bauen: ~/meshcore/mc-build.sh, Kopf zeigt v1.18.0.mups5-rc1, Menü 1
 #    (Upload-Angebot meldet "kein sichtbares Release" – gewollt, Dateien kommen in Schritt 4)
