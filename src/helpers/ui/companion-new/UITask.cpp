@@ -1,5 +1,6 @@
 #include "UITask.h"
 #include <helpers/TxtDataHelpers.h>
+#include <helpers/ArduinoHelpers.h>   // mups: safeElapsedSecs() of PR #1349, not pulled in by every target.h (Heltec V3)
 #include "target.h"
 #include <time.h>
 #include <RTClib.h>
