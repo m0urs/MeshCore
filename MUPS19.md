@@ -213,10 +213,11 @@ The authors of the other pull requests are listed with the links in the table ab
   `get rx.errors`).
 - **Packet filter** updated to Dutch-MeshCore `26f5c08e`, see [DMC packet filter](#dmc-packet-filter).
   Stored filter settings are kept; new options start off.
-- **`filter path` with 3 or 4 byte prefixes hits more than in mups18
-  ([#39](https://github.com/m0urs/MeshCore/issues/39)):** such a prefix now also matches 2-byte and 3-byte
-  path entries equal to its first bytes (`a1b2c3` also hits `a1b2`), in both path modes. 1-byte entries are
-  never matched by a longer prefix. Check stored rules with `filter path list` after the update.
+- **`filter path` rules longer than 2 bytes hit more than in mups18
+  ([#39](https://github.com/m0urs/MeshCore/issues/39)):** path entries in packets are 1 to 3 bytes long. A longer
+  rule now also matches 2-byte and 3-byte entries equal to its first bytes (`a1b2c3` also hits `a1b2`), in both
+  path modes. A fourth byte in a rule has no effect. 1-byte entries are never matched by a longer rule. Check
+  stored rules with `filter path list` after the update.
 
 **Pull requests included:**
 
