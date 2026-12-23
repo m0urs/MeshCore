@@ -6,8 +6,8 @@ rebuild – never commit to it directly. Releases are git tags `mups19-<n>`, pre
 `mups19-<n>-rc<m>`; the firmware reports them as `v1.19.0.mups<n>` / `v1.19.0.mups<n>-rc<m>`
 (test builds: `v1.19.0.dev-<hash>`).
 
-> **Status:** pre-release `mups19-1-rc2` (see [Release history](#release-history)). The latest stable release is
-> `mups18-6` (MeshCore v1.18.0); mups18 is no longer developed, its documents are in the tag `mups18-6`.
+> **Status:** first stable release `mups19-1` (see [Release history](#release-history)).
+> mups18 (MeshCore v1.18.0) is no longer developed; its documents are in the tag `mups18-6`.
 
 **Further documents:**
 [packet filter reference](docs/packet_filter_reference.md) ·
@@ -291,7 +291,7 @@ Set in `examples/simple_repeater/MyMesh.cpp`, block `// ---- mups: own defaults`
 
 | Tag | Date | Base / changes |
 |---|---|---|
-| `mups19-1-rc2` | 2026-12-23 | `filter reset` no longer overflows the stack on nRF52 repeaters ([#38](https://github.com/m0urs/MeshCore/issues/38)); `filter path mode last` matches prefixes like mode `any` ([#39](https://github.com/m0urs/MeshCore/issues/39)); documentation corrected. |
+| `mups19-1` | 2026-12-23 | First stable mups19. Changes since `mups19-1-rc1`: `filter reset` no longer overflows the stack on nRF52 repeaters ([#38](https://github.com/m0urs/MeshCore/issues/38)); `filter path mode last` matches prefixes like mode `any` ([#39](https://github.com/m0urs/MeshCore/issues/39)); documentation corrected. |
 | `mups19-1-rc1` | 2026-12-20 | IoTThinks `Dev-PS19` `ecae0793` (MeshCore v1.19.0) + PR #1349, #2834, #3260, #3536, #3938 + PR #2670 + PR #3595 + DMC packet filter `26f5c08e` + mesh clock sync + airtime reserve + own defaults and diagnostics. New: `get uptime`, `clear guest.password`, filter lists in pages, SenseCAP Solar repeater without white LED heartbeat. |
 
 mups18 releases (`mups18-1` to `mups18-6`, MeshCore v1.18.0): see `MUPS18.md` in the tag `mups18-6`.
