@@ -60,6 +60,7 @@ public:
   uint8_t default_scope_key[16];
   float tz_offset = 0;
   float adc_multiplier = 0;   // battery ADC multiplier, 0 = board default
+  uint8_t max_resend_attempts = 2; // mups: 0 = disabled, 1-3 (repeated sending, PR #2670)
 
   // PowerSaving variant
   uint8_t powersaving_enabled = 0; // boolean
@@ -324,6 +325,7 @@ protected:
     //def("f_adv_int", flood_advert_interval);
     def("lat", node_lat);
     def("lon", node_lon);
+    def("max_resend", max_resend_attempts);  // repeated sending (feature)
     def("radio", radio);
     def("gps", gps);
     def("repeat", repeat);
