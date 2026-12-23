@@ -5,6 +5,17 @@
 namespace mesh {
 
 /**
+ * \brief  Is this an un-scoped flood?  ROUTE_TYPE_FLOOD, or a TRANSPORT_FLOOD carrying transport
+ *         code 0, which RegionMap::findMatch() treats the same as un-scoped.
+ *         mups: taken from Dutch-MeshCore dmc-dev (e3d029b2) for its packet filter (FilterChecks.h);
+ *         same rule as the two un-scoped lines of isFloodHopLimitExceeded() below.
+ */
+inline bool isUnscopedFlood(const Packet* packet) {
+  if (packet->getRouteType() == ROUTE_TYPE_FLOOD) return true;
+  return packet->getRouteType() == ROUTE_TYPE_TRANSPORT_FLOOD && packet->transport_codes[0] == 0;
+}
+
+/**
  * \brief  Test a flood packet against the configured hop limits.
  * \param  packet  inbound flood packet (caller has already checked isRouteFlood())
  * \param  flood_max            max hops for any flood packet
