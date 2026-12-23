@@ -211,7 +211,7 @@ Ablauf, wie er für `mups18-1` gelaufen ist (Entwurf prüfen, dann veröffentlic
 
 ```bash
 cd ~/meshcore/Firmware-MU
-ls */*-v1.19.0.mupsN* | wc -l              # erwartet: 2 Dateien je Modell in MODELS (mc-build.sh); ab mups18-5-rc1: 58
+ls */*-v1.19.0.mupsN* | wc -l              # erwartet: 2 Dateien je Modell in MODELS (mc-build.sh); ab mups19-2: 62
 gh release create mups19-N --repo m0urs/MeshCore \
   --title "mups19-N (v1.19.0.mupsN)" \
   --notes-file ~/meshcore/claude/release-mups19-N.md \
@@ -220,7 +220,7 @@ gh release create mups19-N --repo m0urs/MeshCore \
 ```
 
 - **Die Dateien:** je ESP32-Modell `*.bin` + `*-merged.bin`, je nRF52-Modell `*.zip` + `*.uf2`, also 2 je Modell.
-  Maßgeblich ist die Liste `MODELS` in `mc-build.sh` (mups18-1: 8 Modelle / 16 Dateien, mups18-3 und mups18-4: 27 Modelle / 54 Dateien, ab mups18-5-rc1: 29 Modelle / 58 Dateien).
+  Maßgeblich ist die Liste `MODELS` in `mc-build.sh` (mups18-1: 8 Modelle / 16 Dateien, mups18-3 und mups18-4: 27 Modelle / 54 Dateien, mups18-5-rc1 bis mups19-1: 29 Modelle / 58 Dateien, danach 31 Modelle / 62 Dateien mit den ESP-NOW-Bridges für Heltec V3 und V4).
 - `--draft` legt zunächst nur einen **Entwurf** an. Im Web (`https://github.com/m0urs/MeshCore/releases`)
   Entwurf und Dateien ansehen, dann „Publish release“.
 - **Nicht** „Set as a pre-release“ / `--prerelease` verwenden: Ein Pre-Release zählt nicht als „Latest“, und dann
@@ -301,7 +301,7 @@ git push origin mups19-N-rcM
 # 2. alle Modelle bauen: ~/meshcore/mc-build.sh, Kopf zeigt v1.19.0.mupsN-rcM, Menü 1
 #    (Upload-Angebot meldet "kein sichtbares Release" – gewollt, Dateien kommen in Schritt 4)
 
-# 3. prüfen: 58 Dateien, WLAN-Image nur mit Platzhaltern (myssid 2x, mypwd 1x)
+# 3. prüfen: 62 Dateien, WLAN-Image nur mit Platzhaltern (myssid 2x, mypwd 1x)
 cd ~/meshcore/Firmware-MU
 ls */*-v1.19.0.mupsN-rcM.bin */*-v1.19.0.mupsN-rcM-merged.bin */*-v1.19.0.mupsN-rcM.zip */*-v1.19.0.mupsN-rcM.uf2 | wc -l
 strings Heltec_v3_companion_radio_wifi/Heltec_v3_companion_radio_wifi-v1.19.0.mupsN-rcM.bin | grep -n -x -e myssid -e mypwd
@@ -312,7 +312,7 @@ gh release create mups19-N-rcM --repo m0urs/MeshCore --verify-tag --draft --prer
   --notes-file ~/meshcore/claude/release-mups19-N-rcM.md \
   */*-v1.19.0.mupsN-rcM.bin */*-v1.19.0.mupsN-rcM-merged.bin */*-v1.19.0.mupsN-rcM.zip */*-v1.19.0.mupsN-rcM.uf2
 
-# 5. Entwurf über die ausgegebene untagged-Adresse finden und prüfen (ID, assets=58)
+# 5. Entwurf über die ausgegebene untagged-Adresse finden und prüfen (ID, assets=62)
 gh api repos/m0urs/MeshCore/releases/tags/untagged-<hex> \
   --jq '"\(.id) \(.tag_name) draft=\(.draft) prerelease=\(.prerelease) assets=\(.assets|length)"'
 
