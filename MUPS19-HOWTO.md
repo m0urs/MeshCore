@@ -53,8 +53,9 @@ als **„(aus dem Code, nicht am Gerät getestet)“** dabei.
 ```
 BASE = ecae0793 (iotthings/Dev-PS19, v1.19.0; = PowerSaving-v19 373bb2f6 plus LR1110-Fix, IoTThinks PR #54)
   (MERGE_MAIN=no: kein Merge von upstream/main, v1.19.0 steckt schon in der Basis)
-  + PRs aus PRS=(1349 2834 3260 3536)   (je ein Squash-Commit)
-  + CHERRY=(a90341d9)                   (einzelne upstream-Commits, hier PR #3938 GDFU)
+  + PRs aus PRS=(1349 2834 3260 3536 3999)   (je ein Squash-Commit)
+  + CHERRY=(a90341d9 …)                 (einzelne Commits: PR #3938 GDFU; ab mups19-2 auch #3503, #3871, #3990,
+                                         #3960, #4131 und die T1000-E-Lade-LED aus Dev-PS19, Liste im Skript)
   + OWN=(mu/pr-2670-ps19 mu/pr-3595-ps19 mu/dmc-filter-ps19
          mu/scoped-reserve-ps19 mu/mups19-own)
   PORTED: 2670=4dbec471…, 3595=1563e72a…   TRACKED: dutch/dmc-dev 26f5c08e (Filterdateien)
@@ -211,7 +212,7 @@ Ablauf, wie er für `mups18-1` gelaufen ist (Entwurf prüfen, dann veröffentlic
 
 ```bash
 cd ~/meshcore/Firmware-MU
-ls */*-v1.19.0.mupsN* | wc -l              # erwartet: 2 Dateien je Modell in MODELS (mc-build.sh); ab mups19-2: 62
+ls */*-v1.19.0.mupsN* | wc -l              # erwartet: 2 Dateien je Modell in MODELS (mc-build.sh); ab mups19-2: 66
 gh release create mups19-N --repo m0urs/MeshCore \
   --title "mups19-N (v1.19.0.mupsN)" \
   --notes-file ~/meshcore/claude/release-mups19-N.md \
@@ -220,7 +221,7 @@ gh release create mups19-N --repo m0urs/MeshCore \
 ```
 
 - **Die Dateien:** je ESP32-Modell `*.bin` + `*-merged.bin`, je nRF52-Modell `*.zip` + `*.uf2`, also 2 je Modell.
-  Maßgeblich ist die Liste `MODELS` in `mc-build.sh` (mups18-1: 8 Modelle / 16 Dateien, mups18-3 und mups18-4: 27 Modelle / 54 Dateien, mups18-5-rc1 bis mups19-1: 29 Modelle / 58 Dateien, danach 31 Modelle / 62 Dateien mit den ESP-NOW-Bridges für Heltec V3 und V4).
+  Maßgeblich ist die Liste `MODELS` in `mc-build.sh` (mups18-1: 8 Modelle / 16 Dateien, mups18-3 und mups18-4: 27 Modelle / 54 Dateien, mups18-5-rc1 bis mups19-1: 29 Modelle / 58 Dateien, danach 31 Modelle / 62 Dateien mit den ESP-NOW-Bridges für Heltec V3 und V4, ab mups19-2-rc1 33 Modelle / 66 Dateien mit T-Echo-Repeater und ThinkNode-M8-Companion).
 - `--draft` legt zunächst nur einen **Entwurf** an. Im Web (`https://github.com/m0urs/MeshCore/releases`)
   Entwurf und Dateien ansehen, dann „Publish release“.
 - **Nicht** „Set as a pre-release“ / `--prerelease` verwenden: Ein Pre-Release zählt nicht als „Latest“, und dann
@@ -301,7 +302,7 @@ git push origin mups19-N-rcM
 # 2. alle Modelle bauen: ~/meshcore/mc-build.sh, Kopf zeigt v1.19.0.mupsN-rcM, Menü 1
 #    (Upload-Angebot meldet "kein sichtbares Release" – gewollt, Dateien kommen in Schritt 4)
 
-# 3. prüfen: 62 Dateien, WLAN-Image nur mit Platzhaltern (myssid 2x, mypwd 1x)
+# 3. prüfen: 66 Dateien, WLAN-Image nur mit Platzhaltern (myssid 2x, mypwd 1x)
 cd ~/meshcore/Firmware-MU
 ls */*-v1.19.0.mupsN-rcM.bin */*-v1.19.0.mupsN-rcM-merged.bin */*-v1.19.0.mupsN-rcM.zip */*-v1.19.0.mupsN-rcM.uf2 | wc -l
 strings Heltec_v3_companion_radio_wifi/Heltec_v3_companion_radio_wifi-v1.19.0.mupsN-rcM.bin | grep -n -x -e myssid -e mypwd
@@ -312,7 +313,7 @@ gh release create mups19-N-rcM --repo m0urs/MeshCore --verify-tag --draft --prer
   --notes-file ~/meshcore/claude/release-mups19-N-rcM.md \
   */*-v1.19.0.mupsN-rcM.bin */*-v1.19.0.mupsN-rcM-merged.bin */*-v1.19.0.mupsN-rcM.zip */*-v1.19.0.mupsN-rcM.uf2
 
-# 5. Entwurf über die ausgegebene untagged-Adresse finden und prüfen (ID, assets=62)
+# 5. Entwurf über die ausgegebene untagged-Adresse finden und prüfen (ID, assets=66)
 gh api repos/m0urs/MeshCore/releases/tags/untagged-<hex> \
   --jq '"\(.id) \(.tag_name) draft=\(.draft) prerelease=\(.prerelease) assets=\(.assets|length)"'
 

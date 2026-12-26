@@ -6,7 +6,7 @@ rebuild – never commit to it directly. Releases are git tags `mups19-<n>`, pre
 `mups19-<n>-rc<m>`; the firmware reports them as `v1.19.0.mups<n>` / `v1.19.0.mups<n>-rc<m>`
 (test builds: `v1.19.0.dev-<hash>`).
 
-> **Status:** first stable release `mups19-1` (see [Release history](#release-history)).
+> **Status:** latest stable release `mups19-1`; `mups19-2` is in preparation (see [Release history](#release-history)).
 > mups18 (MeshCore v1.18.0) is no longer developed; its documents are in the tag `mups18-6`.
 
 **Further documents:**
@@ -40,6 +40,13 @@ rebuild – never commit to it directly. Releases are git tags `mups19-<n>`, pre
 | PR #3260 | [Send flood ACK on DM retries](https://github.com/meshcore-dev/MeshCore/pull/3260) | squashed cherry-pick | – |
 | PR #3536 | [Beeps for silence and unsilence](https://github.com/meshcore-dev/MeshCore/pull/3536) | squashed cherry-pick | companion UI only; T1000-E button debounce 20 ms |
 | PR #3938 | [nRF52: reboot straight into the GDFU bootloader on `start ota`](https://github.com/meshcore-dev/MeshCore/pull/3938) (commit `a90341d9`) | cherry-pick | **new in mups19**, nRF52 boards with a GDFU bootloader only, see [Changed behaviour](#changed-behaviour) |
+| PR #3503 | [Fix flash corruption with more locking](https://github.com/meshcore-dev/MeshCore/pull/3503) | cherry-pick | **new in mups19-2**, nRF52 companions |
+| PR #3871 | [Fix flood path hash count wrapping at 64 hops](https://github.com/meshcore-dev/MeshCore/pull/3871) | cherry-pick | **new in mups19-2** |
+| PR #3960 | [Return the packet to the pool when sendFlood() refuses it](https://github.com/meshcore-dev/MeshCore/pull/3960) | cherry-pick | **new in mups19-2** |
+| PR #3990 | [Carry the TX budget's fractional refill over](https://github.com/meshcore-dev/MeshCore/pull/3990) | cherry-pick | **new in mups19-2** |
+| PR #3999 | [Fix lost packet when RxDone fires during recvRaw()](https://github.com/meshcore-dev/MeshCore/pull/3999) | squashed cherry-pick | **new in mups19-2** |
+| PR #4131 | [nRF52 BLE: enlarge the receive queue to 48 frames](https://github.com/meshcore-dev/MeshCore/pull/4131) | cherry-pick | **new in mups19-2**, nRF52 BLE companions |
+| T1000-E charge LED | [IoTThinks `Dev-PS19`](https://github.com/IoTThinks/MeshCore/tree/Dev-PS19) (commit `5f872343`) | cherry-pick | **new in mups19-2**, [#42](https://github.com/m0urs/MeshCore/issues/42) |
 | PR #2670 | [Repeated sending of direct packets](https://github.com/meshcore-dev/MeshCore/pull/2670) | port branch `mu/pr-2670-ps19` | PR state `4dbec471`, see [below](#pr-2670--repeated-sending-of-direct-packets) |
 | PR #3595 | [nRF52: fix clock / uptime jump every 48.5 days](https://github.com/meshcore-dev/MeshCore/pull/3595) (author AkkerKid) | port branch `mu/pr-3595-ps19` | hand port |
 | DMC packet filter | [Dutch-MeshCore `dmc-dev`](https://github.com/Dutch-MeshCore/MeshCore/tree/dmc-dev) (`26f5c08e`) | port branch `mu/dmc-filter-ps19` | **repeater only, off by default and in dry-run mode**; mups additions: hop limit per channel, `filter path mode`, blocking by channel hash byte, hop filter `filter hop …` ([marcelverdult/meshcore_filter](https://github.com/marcelverdult/meshcore_filter)) |
@@ -150,7 +157,8 @@ Repeater only, **off by default**. Idea and design from
 | Battery-controlled forwarding (repeater, PowerSaving) | off | `batcontrol <suspend-mV> <resume-mV>` |
 
 Always active (bug fixes / small behaviour changes, not switchable):
-PR #1349, PR #2834, PR #3260, PR #3536, PR #3595, PR #3938 (only with a GDFU bootloader).
+PR #1349, PR #2834, PR #3260, PR #3503, PR #3536, PR #3595, PR #3871, PR #3960, PR #3990, PR #3999,
+PR #4131, PR #3938 (only with a GDFU bootloader).
 The internal parts of PR #2670 (separate ACK de-duplication table, packet
 hash cache) are always compiled in; with `max.resend 0` no resend is ever
 scheduled.
@@ -185,6 +193,21 @@ The authors of the other pull requests are listed with the links in the table ab
 ---
 
 ## Changed behaviour
+
+**New in mups19-2:**
+
+- **nRF52 companions, flash corruption (PR #3503):** file system accesses from the Bluetooth task and the main
+  loop are now locked against each other. Without the lock, stored data such as the Bluetooth pairing could get
+  damaged. Affects companions that keep their contacts in the internal flash (T1000-E, RAK WisMesh Tag, GAT562 30S).
+- **nRF52 companions, Bluetooth sync (PR #4131):** the receive queue holds 48 instead of 12 frames, so a sync with
+  many channels no longer stalls. Costs about 6 KB of RAM.
+- **T1000-E ([#42](https://github.com/m0urs/MeshCore/issues/42)):** the red LED lights up again while charging.
+- **Small fixes for all roles:** a flood packet with 1-byte path hashes stops at 63 hops instead of starting over
+  (PR #3871), refused flood packets no longer use up the packet pool (PR #3960), the duty cycle budget refills at
+  the configured rate (PR #3990), and a packet that arrives at the wrong moment of the receive loop is no longer
+  lost (PR #3999).
+- **New builds:** LilyGo T-Echo repeater ([#44](https://github.com/m0urs/MeshCore/issues/44)) and Elecrow
+  ThinkNode M8 companion ([#43](https://github.com/m0urs/MeshCore/issues/43)).
 
 **New in mups19:**
 
@@ -292,6 +315,7 @@ Set in `examples/simple_repeater/MyMesh.cpp`, block `// ---- mups: own defaults`
 
 | Tag | Date | Base / changes |
 |---|---|---|
+| `mups19-2-rc1` | 2026-12-26 | Same base as `mups19-1`. New: PR #3503 (flash corruption on nRF52 companions), #4131 (Bluetooth receive queue), #3871, #3960, #3990, #3999; T1000-E charge LED works again ([#42](https://github.com/m0urs/MeshCore/issues/42)); builds for T-Echo repeater ([#44](https://github.com/m0urs/MeshCore/issues/44)) and ThinkNode M8 companion ([#43](https://github.com/m0urs/MeshCore/issues/43)). |
 | `mups19-1` | 2026-12-23 | First stable mups19. Changes since `mups19-1-rc1`: `filter reset` no longer overflows the stack on nRF52 repeaters ([#38](https://github.com/m0urs/MeshCore/issues/38)); `filter path mode last` matches prefixes like mode `any` ([#39](https://github.com/m0urs/MeshCore/issues/39)); documentation corrected. |
 | `mups19-1-rc1` | 2026-12-20 | IoTThinks `Dev-PS19` `ecae0793` (MeshCore v1.19.0) + PR #1349, #2834, #3260, #3536, #3938 + PR #2670 + PR #3595 + DMC packet filter `26f5c08e` + mesh clock sync + airtime reserve + own defaults and diagnostics. New: `get uptime`, `clear guest.password`, filter lists in pages, SenseCAP Solar repeater without white LED heartbeat. |
 
