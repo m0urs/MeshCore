@@ -86,6 +86,11 @@ public:
   uint8_t max_resend_attempts; // 0 = disabled, 1-3, default 2 (repeated sending)
   uint8_t cad_enabled = 0;      // hardware Channel Activity Detection before TX (boolean)
   uint8_t extra_sf[4];
+  // mesh clock sync (repeater): set an unset clock from the timestamps of signed adverts
+  uint8_t clock_mesh = 0;           // 0 = off (opt-in)
+  uint8_t clock_mesh_quorum = 5;    // distinct origins that must agree
+  uint16_t clock_mesh_window = 300; // agreement window around the median, seconds
+  uint16_t clock_mesh_timeout = 360;// a sample drops out of the batch after this, minutes
 
   // PowerSaving variant
   // Battery-controlled forwarding (repeater). 0 = disabled
@@ -275,6 +280,20 @@ private:
   };
   RoomPrefs room;
 
+  class ClockPrefs : public ConfigSerializer {
+    NodePrefs* _parent;
+  protected:
+    void structure() override {
+      def("mesh", _parent->clock_mesh);
+      def("quorum", _parent->clock_mesh_quorum);
+      def("window", _parent->clock_mesh_window);
+      def("timeout", _parent->clock_mesh_timeout);
+    }
+  public:
+    ClockPrefs(NodePrefs* parent) : _parent(parent) { }
+  };
+  ClockPrefs clock;
+
   DynamicConfigSerializer custom;
 
 protected:
@@ -295,11 +314,12 @@ protected:
     def("repeat", repeat);
     def("room", room);
     def("power", power);
+    def("clock", clock);
     def("custom", custom);
   }
 
 public:
-  NodePrefs() : ConfigSerializer(), bridge(this), gps(this), radio(this), power(this), repeat(this), room(this), custom(&radio) {
+  NodePrefs() : ConfigSerializer(), bridge(this), gps(this), radio(this), power(this), repeat(this), room(this), clock(this), custom(&radio) {
     node_name[0] = 0;
     password[0] = 0;
     guest_password[0] = 0;
