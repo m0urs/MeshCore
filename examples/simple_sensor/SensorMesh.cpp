@@ -460,13 +460,13 @@ uint8_t SensorMesh::handleLoginReq(const mesh::Identity& sender, const uint8_t* 
     bool shared_pw = perms != PERM_ACL_ADMIN;
     client = acl.putClient(sender, shared_pw ? 0 : PERM_RECV_ALERTS_HI | PERM_RECV_ALERTS_LO, shared_pw);  // add to contacts (if not already known)
     if (client == NULL) return 0;
-    if (sender_timestamp <= client->last_timestamp) {
+    if (sender_timestamp <= client->last_login_timestamp) {
       MESH_DEBUG_PRINTLN("Possible login replay attack!");
       return 0;  // FATAL: client table is full -OR- replay attack
     }
 
     MESH_DEBUG_PRINTLN("Login success!");
-    client->last_timestamp = sender_timestamp;
+    client->last_login_timestamp = sender_timestamp;
     bool saved = client->permissions != 0 && !client->shared_login;
     if (!shared_pw) {
       if (!saved) client->permissions |= PERM_RECV_ALERTS_HI | PERM_RECV_ALERTS_LO;  // same defaults as a new admin
