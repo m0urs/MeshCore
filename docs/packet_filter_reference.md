@@ -544,6 +544,27 @@ flood advert is forwarded at most once every N hours**. It still passes each
 node's advert once per window, so every node stays reachable through this
 repeater.
 
+**Side effect: changes in adverts arrive late.** While the filter is active, the
+window also holds back adverts with new content. If a node changes its name or
+position and its previous advert was already relayed, this repeater does not
+relay the new one until the window has run out. With the mups default that takes
+120 hours (5 days), in some cases up to about 137 hours. Messages are not
+affected.
+
+This matters for everything that relies on fresh adverts: new names and
+positions in other nodes' contact lists, "last seen" times on maps and
+analyzers, and services that verify a node through a code in its name. It is
+most noticeable where a node can only be heard through a single repeater.
+
+If an advert has to get through now, use one of these on the repeater and then
+send a new **flood** advert from the node:
+
+* `filter advert clear` forgets all remembered origins once; the window stays on.
+* `filter advert <hours>` sets a shorter window, `filter advert 0` turns it off.
+
+`filter stats advert` shows how many adverts the window has dropped. Zero-hop
+adverts are never relayed by a repeater, with or without this filter.
+
 Display the current window:
 
 ```text
@@ -603,10 +624,9 @@ mups default (new install / `filter reset`):
 120 (hours)
 ```
 
-With this window a changed advert (new name or position) of a node that already
-passed is not forwarded again until its window has run out. A repeater that
-already has stored filter settings keeps its value; set it there with
-`filter advert 120`.
+A repeater that already has stored filter settings keeps its value; set it there
+with `filter advert 120`.
+
 ## Advert timestamp check
 
 Every advert carries its origin's clock time, and a node stamps each new
