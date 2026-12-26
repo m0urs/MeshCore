@@ -28,7 +28,8 @@ struct ClientInfo {
   
   uint8_t shared_secret[PUB_KEY_SIZE];
   uint32_t last_timestamp;   // by THEIR clock  (transient)
-  uint32_t last_req_timestamp;
+  uint32_t last_login_timestamp;   // by THEIR clock, login packets only (transient)
+  uint32_t last_req_timestamp;     // by THEIR clock, REQ packets only (transient, upstream sec patch e4f89eb9)
   uint32_t last_activity;    // by OUR clock    (transient)
   bool shared_login;         // logged in with a guest or read-only password, never saved (transient)
   union  {
