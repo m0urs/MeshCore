@@ -367,6 +367,8 @@ public:
   virtual mesh::LocalIdentity& getSelfId() = 0;
   virtual void saveIdentity(const mesh::LocalIdentity& new_id) = 0;
   virtual void clearStats() = 0;
+  // mups (issue #37): for 'get uptime'; roles with a wrap-safe uptime counter override it
+  virtual uint64_t getUptimeMillis();
   virtual void applyTempRadioParams(float freq, float bw, uint8_t sf, uint8_t cr, int timeout_mins) = 0;
 
   virtual void startRegionsLoad() {

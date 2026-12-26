@@ -928,7 +928,8 @@ MyMesh::MyMesh(mesh::Radio &radio, mesh::RNG &rng, mesh::RTCClock &rtc, SimpleMe
   send_unscoped = false;
 
   // defaults
-  _prefs.airtime_factor = 1.0;
+  _prefs.airtime_factor = 9.0;   // mups: 10% duty cycle (EU regulation)
+  _prefs.cad_enabled = 1;        // mups: hardware CAD before TX on by default (as on the repeater)
   _prefs.tx_delay_factor = 0.5f;
   _prefs.direct_tx_delay_factor = 0.2f;
   strcpy(_prefs.node_name, "NONAME");
@@ -2164,6 +2165,12 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
   }
   if (strcmp(command, "get name") == 0) {
     sprintf(reply, "> %s", _prefs.node_name);
+    return true;
+  }
+  if (strcmp(command, "get uptime") == 0) {   // mups (issue #37): same counter as the display
+    uint32_t secs = (uint32_t)(getUptimeMillis() / 1000);
+    sprintf(reply, "> %lud %luh %lum %lus (%lu s)", (unsigned long)(secs / 86400), (unsigned long)(secs / 3600 % 24),
+            (unsigned long)(secs / 60 % 60), (unsigned long)(secs % 60), (unsigned long)secs);
     return true;
   }
 
