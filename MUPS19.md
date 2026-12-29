@@ -206,6 +206,8 @@ The authors of the other pull requests are listed with the links in the table ab
   (PR #3871), refused flood packets no longer use up the packet pool (PR #3960), the duty cycle budget refills at
   the configured rate (PR #3990), and a packet that arrives at the wrong moment of the receive loop is no longer
   lost (PR #3999).
+- **`region clear` ([#49](https://github.com/m0urs/MeshCore/issues/49)):** removes all regions with one command
+  (repeater, room server, sensor); store the result with `region save`.
 - **New builds:** LilyGo T-Echo repeater ([#44](https://github.com/m0urs/MeshCore/issues/44)) and Elecrow
   ThinkNode M8 companion ([#43](https://github.com/m0urs/MeshCore/issues/43)).
 

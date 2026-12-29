@@ -1092,6 +1092,13 @@ void CommonCLI::handleRegionCmd(char* command, char* reply) {
     } else {
       strcpy(reply, "Err - not found");
     }
+  } else if (n == 2 && strcmp(parts[1], "clear") == 0) {
+    // mups: remove all regions, the wildcard keeps its flags
+    int count = _region_map->getCount();
+    _region_map->clear();
+    _callbacks->onDefaultRegionChanged(NULL);
+    bool denied = _region_map->getWildcard().flags & REGION_DENY_FLOOD;
+    sprintf(reply, "OK - %d removed, not saved%s", count, denied ? " (* denied: no floods forwarded!)" : "");
   } else if (n >= 3 && strcmp(parts[1], "list") == 0) {
     uint8_t mask = 0;
     bool invert = false;

@@ -958,7 +958,7 @@ adverts running, set an explicit value in the 60-240 range.
 
 **Behavior:** Each created region defaults to flood-allowed (same as `region put`). The reply is the resulting region tree (same format as bare `region`); review it before running `region save` to persist. On error, the reply is `Err - ...` and any regions placed before the failure remain on the node, just like a partial chain of `region put`.
 
-**Existing regions:** `region def` does not clear the existing tree — if a name already exists, its parent is updated to the current cursor; otherwise a new region is created. To start from scratch, `region remove` the unwanted regions first.
+**Existing regions:** `region def` does not clear the existing tree — if a name already exists, its parent is updated to the current cursor; otherwise a new region is created. To start from scratch, `region remove` the unwanted regions first, or all of them with `region clear`.
 
 **Limits:** Repeater serial accepts one line up to **160 characters**. For larger trees, split across multiple `region def` commands; the cursor resets to `*` between commands, so lead the next command with `child|ancestor` to reposition. Each token splits at most once on `|` — `region def a|b|c|d` is not a flat-list shorthand; see the flat-list example below.
 
@@ -996,6 +996,16 @@ region save
 - `name`: Region name
 
 **Note:** Must remove all child regions before the region can be removed 
+
+---
+
+#### Remove all regions (mups)
+**Usage:** 
+- `region clear`
+
+**Note:** Also resets the home region and the default scope. The wildcard `*` keeps its flood setting. Takes effect at once, but is only stored with `region save`; until then a reboot restores the old list.
+
+**Note:** Without regions, scoped floods are no longer forwarded. If `*` is denied as well, the node forwards no floods at all and nodes behind it may become unreachable; the reply contains a warning in this case.
 
 ---
 

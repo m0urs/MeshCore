@@ -13,6 +13,7 @@ Official commands and the full syntax of many commands below: [`docs/cli_command
 | `set fwd.scoped.reserve <0-100>` / `get fwd.scoped.reserve` / `get fwd.scoped.stats` | own (idea: ACETyr) | [airtime reserve for scoped floods](MUPS19.md#airtime-reserve-for-scoped-floods), `0` = off (default) |
 | `batcontrol` / `batcontrol off` / `batcontrol <suspend-mV> <resume-mV>` | PowerSaving | battery-controlled forwarding, off by default ([details](docs/battery_control.md)) |
 | `get outpath [path]` / `set outpath <hop1,hop2,…\|path\|direct\|clear\|flood>` | PowerSaving (= PR #2586) | override the direct reply path to the logged-in client (remote admin only) |
+| `region clear` | own ([#49](https://github.com/m0urs/MeshCore/issues/49)) | removes all regions and resets home and default region, `*` keeps its flood setting; store with `region save`. Also on Room Server and Sensor ([details](docs/cli_commands.md#remove-all-regions-mups)) |
 
 ## Resending and diagnostics
 
