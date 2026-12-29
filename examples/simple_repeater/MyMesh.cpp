@@ -135,13 +135,13 @@ uint8_t MyMesh::handleLoginReq(const mesh::Identity& sender, const uint8_t* secr
     bool shared_pw = perms != PERM_ACL_ADMIN;
     client = acl.putClient(sender, 0, shared_pw);  // add to contacts (if not already known)
     if (client == NULL) return 0;
-    if (sender_timestamp <= client->last_timestamp) {
+    if (sender_timestamp <= client->last_login_timestamp) {
       MESH_DEBUG_PRINTLN("Possible login replay attack!");
       return 0;  // FATAL: client table is full -OR- replay attack
     }
 
     MESH_DEBUG_PRINTLN("Login success!");
-    client->last_timestamp = sender_timestamp;
+    client->last_login_timestamp = sender_timestamp;
     if (!shared_pw || client->permissions == 0 || client->shared_login) {  // shared passwords don't change saved entries
       client->permissions &= ~PERM_ACL_ROLE_MASK;
       client->permissions |= perms;
