@@ -1003,9 +1003,9 @@ region save
 **Usage:** 
 - `region clear`
 
-**Note:** Also resets the home region and the default scope. The wildcard `*` keeps its flood setting. Takes effect at once, but is only stored with `region save`; until then a reboot restores the old list.
+**Note:** Also resets the home region and the default scope. The wildcard `*` keeps its flood setting. Takes effect at once, but is only stored with `region save` (or with `region default ...`, which stores the whole list); until then a reboot restores the old list.
 
-**Note:** Without regions, scoped floods are no longer forwarded. If `*` is denied as well, the node forwards no floods at all and nodes behind it may become unreachable; the reply contains a warning in this case.
+**Note:** Without regions, a repeater no longer forwards scoped floods. If `*` is denied as well, it forwards no floods at all and nodes behind it may become unreachable; the reply contains a warning in this case.
 
 ---
 

@@ -317,6 +317,7 @@ Set in `examples/simple_repeater/MyMesh.cpp`, block `// ---- mups: own defaults`
 
 | Tag | Date | Base / changes |
 |---|---|---|
+| `mups19-2-rc3` | 2026-12-29 | Changes since `mups19-2-rc2`: `region clear` removes all regions with one command ([#49](https://github.com/m0urs/MeshCore/issues/49)). Built for RAK4631 and Heltec V3 repeater and for Wio Tracker L1, T1000-E and Heltec V3 companion only. |
 | `mups19-2-rc2` | 2026-12-26 | Changes since `mups19-2-rc1`: the T1000-E no longer keeps the PWM for the charge LED running on battery ([#46](https://github.com/m0urs/MeshCore/issues/46)); on nRF52 companions a command from the app can no longer be overwritten in the Bluetooth receive queue ([#47](https://github.com/m0urs/MeshCore/issues/47)); filter reference: note on delayed adverts. |
 | `mups19-2-rc1` | 2026-12-26 | Same base as `mups19-1`. New: PR #3503 (flash corruption on nRF52 companions), #4131 (Bluetooth receive queue), #3871, #3960, #3990, #3999; T1000-E charge LED works again ([#42](https://github.com/m0urs/MeshCore/issues/42)); builds for T-Echo repeater ([#44](https://github.com/m0urs/MeshCore/issues/44)) and ThinkNode M8 companion ([#43](https://github.com/m0urs/MeshCore/issues/43)). |
 | `mups19-1` | 2026-12-23 | First stable mups19. Changes since `mups19-1-rc1`: `filter reset` no longer overflows the stack on nRF52 repeaters ([#38](https://github.com/m0urs/MeshCore/issues/38)); `filter path mode last` matches prefixes like mode `any` ([#39](https://github.com/m0urs/MeshCore/issues/39)); documentation corrected. |
