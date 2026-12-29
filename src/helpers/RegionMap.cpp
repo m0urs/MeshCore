@@ -281,7 +281,9 @@ bool RegionMap::removeRegion(const RegionEntry& region) {
 }
 
 bool RegionMap::clear() {
-  num_regions = 0;
+  num_regions = 0;    // next_id is kept, so that IDs of removed regions are not used again
+  home_id = default_id = 0;
+  _store->clear();    // cached keys belong to the removed regions
   return true;  // success
 }
 

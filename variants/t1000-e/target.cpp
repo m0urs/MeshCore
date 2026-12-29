@@ -66,8 +66,13 @@ static void chargeLedTick() {
     lastPoll = millis();
 
     if (!digitalRead(EXT_PWR_DETECT)) {
-      ledState = 0;
-      analogWrite(LED_RED, 0);
+      if (ledState != 0) {
+        ledState = 0;
+        // mups: release the pin (it stays low) and stop the PWM module, otherwise it keeps running on battery
+        for (int i = 0; i < HWPWM_MODULE_NUM; i++) {
+          if (HwPWMx[i]->removePin(LED_RED) && HwPWMx[i]->usedChannelCount() == 0) HwPWMx[i]->stop();
+        }
+      }
     } else if (digitalRead(EXT_CHRG_DONE) == LOW) {
       ledState = 1;
       analogWrite(LED_RED, 255);

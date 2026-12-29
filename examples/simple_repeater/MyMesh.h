@@ -71,6 +71,8 @@ struct RepeaterStats {
   uint32_t n_recv_errors;
 };
 
+#include "ResendHopStats.h"   // mups: resend diagnostics per next hop
+
 struct NeighbourInfo {
   mesh::Identity id;
   uint32_t advert_timestamp;
@@ -132,6 +134,7 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   uint8_t pending_sf;
   uint8_t pending_cr;
   int  matching_peer_indexes[MAX_CLIENTS];
+  ResendHopStats _resend_hops;   // mups: CLI "get resend.hops"
 
   // PowerSaving variant
 #if PACKET_FILTER
@@ -180,6 +183,7 @@ protected:
   void logRx(mesh::Packet* pkt, int len, float score) override;
   void logTx(mesh::Packet* pkt, int len) override;
   void logTxFail(mesh::Packet* pkt, int len) override;
+  void onResendEvent(const mesh::Packet* pkt, uint8_t event) override;   // mups: resend diagnostics
   int calcRxDelay(float score, uint32_t air_time) const override;
 
   uint32_t getRetransmitDelay(const mesh::Packet* packet) override;
@@ -236,6 +240,7 @@ public:
   const char* getFirmwareVer() override { return FIRMWARE_VERSION; }
   const char* getBuildDate() override { return FIRMWARE_BUILD_DATE; }
   const char* getRole() override { return "repeater"; }
+  uint64_t getUptimeMillis() override { return uptime.getMillis(); }   // mups (issue #37), wrap-safe (PR #3595)
   const char* getNodeName() { return _prefs.node_name; }
   NodePrefs* getNodePrefs() {
     return &_prefs;

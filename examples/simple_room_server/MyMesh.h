@@ -37,16 +37,16 @@
 #endif
 
 #ifndef LORA_FREQ
-  #define LORA_FREQ   915.0
+  #define LORA_FREQ   869.618
 #endif
 #ifndef LORA_BW
-  #define LORA_BW     250
+  #define LORA_BW     62.5
 #endif
 #ifndef LORA_SF
-  #define LORA_SF     10
+  #define LORA_SF     8
 #endif
 #ifndef LORA_CR
-  #define LORA_CR      5
+  #define LORA_CR      8
 #endif
 #ifndef LORA_TX_POWER
   #define LORA_TX_POWER  20
@@ -193,6 +193,7 @@ public:
   const char* getFirmwareVer() override { return FIRMWARE_VERSION; }
   const char* getBuildDate() override { return FIRMWARE_BUILD_DATE; }
   const char* getRole() override { return "room_server"; }
+  uint64_t getUptimeMillis() override { return uptime.getMillis(); }   // mups (issue #37), wrap-safe (PR #3595)
   const char* getNodeName() { return _prefs.node_name; }
   NodePrefs* getNodePrefs() {
     return &_prefs;
