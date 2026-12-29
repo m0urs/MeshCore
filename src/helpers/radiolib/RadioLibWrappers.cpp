@@ -187,7 +187,7 @@ int RadioLibWrapper::recvRaw(uint8_t* bytes, int sz) {
     #endif
   }
 
-  if (state != STATE_RX) {
+  if ((state & ~STATE_INT_READY) != STATE_RX) {  // a packet may have arrived since the check above
     // PowerSaving variant
     startRecv();
   }
